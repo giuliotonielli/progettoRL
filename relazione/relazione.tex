@@ -1,0 +1,117 @@
+\documentclass[12pt, a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{caption}
+\usepackage{float}
+
+\geometry{margin=2.5cm}
+
+\lstset{
+    language=VHDL,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue}\bfseries,
+    commentstyle=\color{gray}\itshape,
+    stringstyle=\color{red},
+    numbers=left,
+    numberstyle=\tiny,
+    breaklines=true,
+    frame=single
+}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    urlcolor=blue
+}
+
+% -------------------------------------------------------
+\title{
+    \large Politecnico di Milano \\
+    \large Prova Finale di Reti Logiche -- A.A. 2025/2026 \\[1em]
+    \LARGE \textbf{Gestore di Coda con Priorità}
+}
+\author{Nome Cognome \\ Matricola: XXXXXXX}
+\date{\today}
+% -------------------------------------------------------
+
+\begin{document}
+
+\maketitle
+\newpage
+\tableofcontents
+\newpage
+
+% -------------------------------------------------------
+\section{Introduzione}
+% Breve descrizione del problema e degli obiettivi del progetto.
+% Specificazione delle operazioni supportate (POST, POP, DELETE, READ_AND_UPDATE).
+
+% -------------------------------------------------------
+\section{Specifica del Progetto}
+
+\subsection{Interfaccia del Componente}
+% Descrivere i segnali di input/output: i_clk, i_rst, i_start, i_task_id,
+% i_task_priority, i_op, o_task_id, o_done, e i segnali di memoria.
+
+\subsection{Operazioni Supportate}
+% Tabella riassuntiva delle 4 operazioni (op code) e relativo comportamento.
+
+\subsection{Struttura della Memoria}
+% Descrizione della RAM, formato delle celle e indirizzamento.
+
+% -------------------------------------------------------
+\section{Architettura della Soluzione}
+
+\subsection{Scelte Progettuali}
+% Motivazione delle scelte implementative principali.
+
+\subsection{Macchina a Stati Finiti}
+% Descrizione degli stati e delle transizioni.
+% Inserire un diagramma degli stati (figura).
+
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.85\textwidth]{fsm.png}
+    \caption{Diagramma della macchina a stati finiti.}
+    \label{fig:fsm}
+\end{figure}
+
+\subsection{Implementazione VHDL}
+% Frammenti di codice rilevanti con spiegazione.
+
+% -------------------------------------------------------
+\section{Simulazione e Testing}
+
+\subsection{Testbench Fornito}
+% Risultati delle simulazioni con il testbench ufficiale.
+
+\subsection{Casi di Test Aggiuntivi}
+% Eventuali casi limite testati (reset in corso d'opera, coda vuota, ecc.).
+
+\subsection{Risultati}
+% Screenshot o tabelle di waveform / output.
+
+% -------------------------------------------------------
+\section{Sintesi}
+
+\subsection{Report di Utilizzo delle Risorse}
+% LUT, FF, BRAM, timing report da Vivado.
+
+\subsection{Timing}
+% Slack, frequenza massima, analisi del percorso critico.
+
+% -------------------------------------------------------
+\section{Conclusioni}
+% Considerazioni finali: funzionamento, limitazioni, possibili miglioramenti.
+
+% -------------------------------------------------------
+\end{document}
