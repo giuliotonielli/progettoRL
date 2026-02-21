@@ -1,0 +1,19 @@
+\babel@toc {italian}{}\relax 
+\babel@toc {italian}{}\relax 
+\contentsline {section}{\numberline {1}Introduzione}{3}{section.1}%
+\contentsline {section}{\numberline {2}Specifica del Progetto}{5}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Interfaccia del Componente}{5}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Operazioni Supportate}{5}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Struttura della Memoria}{5}{subsection.2.3}%
+\contentsline {section}{\numberline {3}Architettura della Soluzione}{5}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Scelte Progettuali}{5}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Macchina a Stati Finiti}{5}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Implementazione VHDL}{5}{subsection.3.3}%
+\contentsline {section}{\numberline {4}Simulazione e Testing}{5}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Testbench Fornito}{5}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}Casi di Test Aggiuntivi}{5}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}Risultati}{5}{subsection.4.3}%
+\contentsline {section}{\numberline {5}Sintesi}{5}{section.5}%
+\contentsline {subsection}{\numberline {5.1}Report di Utilizzo delle Risorse}{5}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}Timing}{5}{subsection.5.2}%
+\contentsline {section}{\numberline {6}Conclusioni}{5}{section.6}%

@@ -39,7 +39,7 @@
     \large Prova Finale di Reti Logiche -- A.A. 2025/2026 \\[1em]
     \LARGE \textbf{Gestore di Coda con Priorità}
 }
-\author{Nome Cognome \\ Matricola: XXXXXXX}
+\author{Giulio Tonielli \\ Matricola: 10891378}
 \date{\today}
 % -------------------------------------------------------
 
@@ -52,8 +52,124 @@
 
 % -------------------------------------------------------
 \section{Introduzione}
-% Breve descrizione del problema e degli obiettivi del progetto.
-% Specificazione delle operazioni supportate (POST, POP, DELETE, READ_AND_UPDATE).
+
+Il progetto richiede la realizzazione di un modulo hardware, descritto in VHDL,
+che gestisce una lista ordinata di task memorizzata in una memoria esterna.
+Ogni task è codificato in un singolo byte: i 6 bit più significativi rappresentano
+l'identificativo del task ID\_TASK, mentre i 2 bit meno significativi
+indicano la sua priorità PRIORITY, dove 0 corrisponde alla priorità
+più alta e 3 alla più bassa.
+
+La memoria è organizzata in modo lineare: all'indirizzo 0 è memorizzato il numero
+di task presenti, e a partire dall'indirizzo 1 i task sono disposti in ordine
+crescente di priorità.
+
+Il modulo supporta quattro operazioni, selezionate tramite il segnale \texttt{i\_op}:
+\begin{itemize}
+    \item \texttt{OP = 00}: incrementa di 1 il valore numerico della priorità di
+          ogni task (con saturazione a 3), senza modificare l'ordinamento relativo;
+    \item \texttt{OP = 01}: rimuove il primo task dalla lista, restituendone l'ID
+          in uscita, e compatta gli elementi rimanenti;
+    \item \texttt{OP = 10}: inserisce un nuovo task nella posizione corretta,
+          in coda ai task con uguale priorità;
+    \item \texttt{OP = 11}: svuota completamente la lista.
+\end{itemize}
+
+La comunicazione con l'esterno avviene tramite un protocollo di handshake
+\texttt{START/DONE}: l'operazione viene avviata
+alzando \texttt{START}, il modulo segnala il completamento alzando \texttt{DONE},
+e solo dopo che \texttt{START} torna basso il modulo si rende nuovamente disponibile.
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{handshake.png}
+    \label{fig:handshake}
+\end{figure}
+
+\vspace{0.5em}
+\noindent\textbf{Esempio.} Si consideri una lista con 3 task:
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Indirizzo} & \textbf{Valore (bin)} & \textbf{ID\_TASK} & \textbf{PRIORITY} \\
+\midrule
+0 & 00000011 & -- & (N = 3) \\
+1 & 00001100 & 3 & 0 \\
+2 & 01010101 & 21 & 1 \\
+3 & 00010011 & 4 & 3 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Se si esegue \texttt{OP = 10} con \texttt{ID\_TASK = 19} e \texttt{PRIORITY = 1},
+il task viene inserito \emph{dopo} il task 21 (in coda ai task con priorità 1),
+ottenendo:
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Indirizzo} & \textbf{Valore (bin)} & \textbf{ID\_TASK} & \textbf{PRIORITY} \\
+\midrule
+0 & 00000100 & -- & (N = 4) \\
+1 & 00001100 & 3 & 0 \\
+2 & 01010101 & 21 & 1 \\
+3 & 01001101 & 19 & 1 \\
+4 & 00010011 & 4 & 3 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Partendo da questa configurazione, si esegue \texttt{OP = 00} (decremento
+priorità). Il valore numerico della priorità di ogni task viene incrementato di 1,
+con saturazione a 3. L'ordine relativo non cambia:
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Indirizzo} & \textbf{Valore (bin)} & \textbf{ID\_TASK} & \textbf{PRIORITY} \\
+\midrule
+0 & 00000100 & -- & (N = 4) \\
+1 & 00001101 & 3 & 1 \\
+2 & 01010110 & 21 & 2 \\
+3 & 01001110 & 19 & 2 \\
+4 & 00010011 & 4 & 3 (saturato) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Si esegue ora \texttt{OP = 01} (rimozione del primo task).
+Il task all'indirizzo 1 (ID = 3) viene estratto e il suo identificativo
+fornito in uscita su \texttt{o\_task\_id}. I task rimanenti vengono
+compattati di una posizione:
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Indirizzo} & \textbf{Valore (bin)} & \textbf{ID\_TASK} & \textbf{PRIORITY} \\
+\midrule
+0 & 00000011 & -- & (N = 3) \\
+1 & 01010110 & 21 & 2 \\
+2 & 01001110 & 19 & 2 \\
+3 & 00010011 & 4 & 3 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Infine, si esegue \texttt{OP = 11} (svuotamento della lista).
+Il conteggio all'indirizzo 0 viene posto a zero; il contenuto degli altri
+indirizzi può rimanere invariato:
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Indirizzo} & \textbf{Valore (bin)} & \textbf{ID\_TASK} & \textbf{PRIORITY} \\
+\midrule
+0 & 00000000 & -- & (N = 0) \\
+\bottomrule
+\end{tabular}
+\end{center}
 
 % -------------------------------------------------------
 \section{Specifica del Progetto}
