@@ -21,7 +21,7 @@ entity 10891378_ is
           dati_out  : in std_logic_vector(7 downto 0);
           dati_in   : out std_logic_vector(7 downto 0);
           indirizzi : out std_logic_vector(7 downto 0);
-          en        : out std_logic
+          en        : out std_logic;
     );
 end 10891378_;
 
