@@ -35,11 +35,100 @@ entity 10891378_ is
 end 10891378_;
 
 architecture Behavioral of 10891378_ is
-          type state_type is(S0,S1,S2,S3,S4,S5,S6,S7,S8);
+          type state_type is (S0,S1,S2,S3,S4);
           signal current_state , next_state : state_type;
+
+          signal mem_addr  : unsigned(15 downto 0);
+          signal data_temp : std_logic_vector(7 downto 0);
 
 
 begin
+
+          o_mem_addr <= std_logic_vector(mem_addr);
+          o_mem_data <= data_temp;
+
+          process(i_clck , i_rst)
+          begin
+                    if i_rst = '1' then
+                              
+                              current_state <= S0;
+                              o_done = '1';
+                              o_mem_we = '1';
+                              o_mem_en = '1';
+
+                              --manca mettere mem_addr tutto a 0 e data_temp tutto a 0
+
+
+                    elseif rising_edge(i_clck) then
+
+                              current_state <= next_state;
+
+                              case current_state is
+
+                                  when S0 =>
+
+
+
+
+                                  when S1 =>
+
+
+
+
+                                  when S2 =>
+
+
+
+                                       
+                                   when S3 =>
+
+                                       case i_op is
+
+                                            when "00" =>
+
+
+
+
+                                            when "01" =>
+
+
+
+
+                                             when "10" =>
+
+
+
+
+                                             when "11" =>
+
+
+
+
+                                              when others =>
+                                                 
+                                                  null;
+
+                                        end case;
+                                                       
+
+
+                                       
+                                     when S4 =>
+
+
+
+
+                                     when others =>
+                                                  
+                                         null;
+
+
+                               end case;
+                                        
+                                        
+                 
+                              
+                              
 
 
 end Behavioral;
