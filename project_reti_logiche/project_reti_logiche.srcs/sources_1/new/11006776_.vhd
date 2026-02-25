@@ -35,6 +35,9 @@ entity 10891378_ is
 end 10891378_;
 
 architecture Behavioral of 10891378_ is
+          type state_type is(S0,S1,S2,S3,S4,S5,S6,S7,S8);
+          signal current_state , next_state : state_type;
+
 
 begin
 
