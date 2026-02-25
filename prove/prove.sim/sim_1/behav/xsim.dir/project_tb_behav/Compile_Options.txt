@@ -1,0 +1,1 @@
+-wto "2c4f984b6c574a9d909f6a6cca1f1af0" --debug "typical" --relax --mt "2" -L "xil_defaultlib" -L "secureip" --snapshot "project_tb_behav" "xil_defaultlib.project_tb" -log "elaborate.log" 
