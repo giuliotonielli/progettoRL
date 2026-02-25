@@ -175,8 +175,18 @@ indirizzi può rimanere invariato:
 \section{Specifica del Progetto}
 
 \subsection{Interfaccia del Componente}
-% Descrivere i segnali di input/output: i_clk, i_rst, i_start, i_task_id,
-% i_task_priority, i_op, o_task_id, o_done, e i segnali di memoria.
+
+In Figura~\ref{fig:overview} è riportata una vista d'insieme del modulo
+\texttt{project\_reti\_logiche} con tutti i segnali di ingresso e uscita
+e le relative ampiezze in bit.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{overview.png}
+    \caption{Schema ad alto livello del componente con interfaccia verso
+             testbench e memoria.}
+    \label{fig:overview}
+\end{figure}
 
 \subsection{Operazioni Supportate}
 % Tabella riassuntiva delle 4 operazioni (op code) e relativo comportamento.
