@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (MiKTeX 24.1) (preloaded format=pdflatex 2025.7.16)  21 FEB 2026 21:55
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (MiKTeX 24.1) (preloaded format=pdflatex 2025.7.16)  25 FEB 2026 16:58
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -533,7 +533,13 @@ File: handshake.png Graphic file (type png)
 <use handshake.png>
 Package pdftex.def Info: handshake.png  used on input line 86.
 (pdftex.def)             Requested size: 341.43307pt x 186.22653pt.
-[3 <./handshake.png (PNG copy)>] [4] [5] (relazione.aux)
+[3 <./handshake.png (PNG copy)>]
+<overview.png, id=112, 1027.84pt x 549.05125pt>
+File: overview.png Graphic file (type png)
+<use overview.png>
+Package pdftex.def Info: overview.png  used on input line 185.
+(pdftex.def)             Requested size: 341.43307pt x 182.3855pt.
+ [4] [5 <./overview.png>] (relazione.aux)
  ***********
 LaTeX2e <2023-11-01> patch level 1
 L3 programming layer <2024-01-04>
@@ -542,10 +548,10 @@ Package rerunfilecheck Info: File `relazione.out' has not changed.
 (rerunfilecheck)             Checksum: 75F369EB456EA2DD5033735358EADA1E;2560.
  ) 
 Here is how much of TeX's memory you used:
- 14259 strings out of 474486
- 227795 string characters out of 5743755
+ 14268 strings out of 474486
+ 227957 string characters out of 5743755
  1937542 words of memory out of 5000000
- 36345 multiletter control sequences out of 15000+600000
+ 36353 multiletter control sequences out of 15000+600000
  570355 words of font info for 64 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  75i,6n,79p,438b,521s stack positions out of 10000i,1000n,20000p,200000b,200000s
@@ -559,9 +565,9 @@ ljfour/jknappen/ec/dpi600\ecbx1728.pk> <C:\Users\tonie\AppData\Local\MiKTeX\fon
 ts/pk/ljfour/jknappen/ec/dpi600\ecrm1200.pk> <C:\Users\tonie\AppData\Local\MiKT
 eX\fonts/pk/ljfour/jknappen/ec/dpi600\ecbx2074.pk> <C:\Users\tonie\AppData\Loca
 l\MiKTeX\fonts/pk/ljfour/jknappen/ec/dpi600\ecrm1440.pk>
-Output written on relazione.pdf (5 pages, 3511076 bytes).
+Output written on relazione.pdf (5 pages, 3601181 bytes).
 PDF statistics:
- 418 PDF objects out of 1000 (max. 8388607)
- 26 named destinations out of 1000 (max. 500000)
- 142 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 427 PDF objects out of 1000 (max. 8388607)
+ 27 named destinations out of 1000 (max. 500000)
+ 147 words of extra memory for PDF output out of 10000 (max. 10000000)
 
