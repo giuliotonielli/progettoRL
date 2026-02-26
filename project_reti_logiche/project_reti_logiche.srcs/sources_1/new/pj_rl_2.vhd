@@ -28,14 +28,14 @@ architecture Behavioral of 10891378_ is
     constant MAX_TASKS : integer := 31;
 
     type state_type is (
-        S_RESET,
-        S_IDLE,
-        S_LOAD_COUNT,
-        S_LOAD_TASKS,
-        S_EXECUTE,
-        S_WRITE_COUNT,
-        S_WRITE_TASKS,
-        S_DONE
+        RST_INIT,
+        IDLE,
+        LOAD_COUNT,
+        LOAD_TASKS,
+        APPLY_OP,
+        WRITE_COUNT,
+        WRITE_TASKS,
+        DONE_HIGH
     );
 
     type task_array is array (1 to MAX_TASKS) of std_logic_vector(7 downto 0);
@@ -69,7 +69,7 @@ begin
 
         if i_rst = '1' then
 
-            state <= S_RESET;
+            state <= RST_INIT;
             task_count <= 0;
             task_list  <= (others => (others => '0'));
             index <= 0;
@@ -87,7 +87,7 @@ begin
             case state is
 
             ----------------------------------------------------------------
-            when S_RESET =>
+            when RST_INIT =>
                 -- scrittura iniziale: lista vuota
                 o_mem_en <= '1';
                 o_mem_we <= '1';
@@ -95,10 +95,10 @@ begin
                 mem_data <= (others => '0');
 
                 o_done <= '0';
-                state <= S_IDLE;
+                state <= IDLE;
 
             ----------------------------------------------------------------
-            when S_IDLE =>
+            when IDLE =>
                 o_mem_en <= '0';
                 o_mem_we <= '0';
 
@@ -109,34 +109,34 @@ begin
 
                     mem_addr <= (others => '0');
                     o_mem_en <= '1';
-                    state <= S_LOAD_COUNT;
+                    state <= LOAD_COUNT;
                 end if;
 
             ----------------------------------------------------------------
-            when S_LOAD_COUNT =>
+            when LOAD_COUNT =>
                 task_count <= to_integer(unsigned(i_mem_data));
                 index <= 1;
 
                 if to_integer(unsigned(i_mem_data)) = 0 then
-                    state <= S_EXECUTE;
+                    state <= APPLY_OP;
                 else
                     mem_addr <= to_unsigned(1,16);
-                    state <= S_LOAD_TASKS;
+                    state <= LOAD_TASKS;
                 end if;
 
             ----------------------------------------------------------------
-            when S_LOAD_TASKS =>
+            when LOAD_TASKS =>
                 task_list(index) <= i_mem_data;
 
                 if index = task_count then
-                    state <= S_EXECUTE;
+                    state <= APPLY_OP;
                 else
                     index <= index + 1;
                     mem_addr <= to_unsigned(index + 1,16);
                 end if;
 
             ----------------------------------------------------------------
-            when S_EXECUTE =>
+            when APPLY_OP =>
 
                 v_list  := task_list;
                 v_count := task_count;
@@ -146,7 +146,6 @@ begin
 
                 ------------------------------------------------------------
                 when "00" =>  -- incremento priorità con saturazione
-
                     for i in 1 to v_count loop
                         if v_list(i)(1 downto 0) /= "11" then
                             v_list(i)(1 downto 0) :=
@@ -158,29 +157,21 @@ begin
 
                 ------------------------------------------------------------
                 when "01" =>  -- rimozione primo
-
                     if v_count > 0 then
-
                         o_task_id <= v_list(1)(7 downto 2);
-
                         for i in 1 to v_count-1 loop
                             v_list(i) := v_list(i+1);
                         end loop;
-
                         v_list(v_count) := (others => '0');
                         v_count := v_count - 1;
-
                     end if;
 
                 ------------------------------------------------------------
                 when "10" =>  -- inserimento ordinato stabile
-
                     if v_count < MAX_TASKS then
-
                         entry := id_reg & prio_reg;
                         pos := v_count + 1;
                         found := false;
-
                         for i in 1 to v_count loop
                             if (unsigned(v_list(i)(1 downto 0)) >
                                 unsigned(prio_reg)) and not found then
@@ -188,14 +179,11 @@ begin
                                 found := true;
                             end if;
                         end loop;
-
                         for i in v_count downto pos loop
                             v_list(i+1) := v_list(i);
                         end loop;
-
                         v_list(pos) := entry;
                         v_count := v_count + 1;
-
                     end if;
 
                 ------------------------------------------------------------
@@ -210,47 +198,44 @@ begin
                 task_list  <= v_list;
                 task_count <= v_count;
                 index <= 0;
-                state <= S_WRITE_COUNT;
+                state <= WRITE_COUNT;
 
             ----------------------------------------------------------------
-            when S_WRITE_COUNT =>
-
+            when WRITE_COUNT =>
                 o_mem_en <= '1';
                 o_mem_we <= '1';
                 mem_addr <= (others => '0');
                 mem_data <= std_logic_vector(to_unsigned(task_count,8));
 
                 if task_count = 0 then
-                    state <= S_DONE;
+                    state <= DONE_HIGH;
                 else
                     index <= 1;
-                    state <= S_WRITE_TASKS;
+                    state <= WRITE_TASKS;
                 end if;
 
             ----------------------------------------------------------------
-            when S_WRITE_TASKS =>
-
+            when WRITE_TASKS =>
                 o_mem_en <= '1';
                 o_mem_we <= '1';
                 mem_addr <= to_unsigned(index,16);
                 mem_data <= task_list(index);
 
                 if index = task_count then
-                    state <= S_DONE;
+                    state <= DONE_HIGH;
                 else
                     index <= index + 1;
                 end if;
 
             ----------------------------------------------------------------
-            when S_DONE =>
-
+            when DONE_HIGH =>
                 o_done <= '1';
                 o_mem_en <= '0';
                 o_mem_we <= '0';
 
                 if i_start = '0' then
                     o_done <= '0';
-                    state <= S_IDLE;
+                    state <= IDLE;
                 end if;
 
             end case;
