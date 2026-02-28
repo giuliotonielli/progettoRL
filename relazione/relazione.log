@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (MiKTeX 24.1) (preloaded format=pdflatex 2025.7.16)  25 FEB 2026 16:58
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (MiKTeX 24.1) (preloaded format=pdflatex 2025.7.16)  28 FEB 2026 18:28
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -539,7 +539,19 @@ File: overview.png Graphic file (type png)
 <use overview.png>
 Package pdftex.def Info: overview.png  used on input line 185.
 (pdftex.def)             Requested size: 341.43307pt x 182.3855pt.
- [4] [5 <./overview.png>] (relazione.aux)
+ [4]
+<fsm.png, id=118, 732.93825pt x 263.18324pt>
+File: fsm.png Graphic file (type png)
+<use fsm.png>
+Package pdftex.def Info: fsm.png  used on input line 210.
+(pdftex.def)             Requested size: 400.61703pt x 143.8557pt.
+ [5 <./overview.png> <./fsm.png>]
+Overfull \hbox (20.24657pt too wide) in paragraph at lines 238--239
+[]\T1/cmr/m/n/12 dichiarazione de-gli sta-ti in \T1/cmtt/m/n/12 type state_type
+ is (S_RST, S_IDLE, S_BUSY, S_DONE)\T1/cmr/m/n/12 ; 
+ []
+
+[6] (relazione.aux)
  ***********
 LaTeX2e <2023-11-01> patch level 1
 L3 programming layer <2024-01-04>
@@ -548,13 +560,13 @@ Package rerunfilecheck Info: File `relazione.out' has not changed.
 (rerunfilecheck)             Checksum: 75F369EB456EA2DD5033735358EADA1E;2560.
  ) 
 Here is how much of TeX's memory you used:
- 14268 strings out of 474486
- 227957 string characters out of 5743755
+ 14275 strings out of 474486
+ 228024 string characters out of 5743755
  1937542 words of memory out of 5000000
- 36353 multiletter control sequences out of 15000+600000
+ 36357 multiletter control sequences out of 15000+600000
  570355 words of font info for 64 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 75i,6n,79p,438b,521s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 75i,6n,79p,438b,524s stack positions out of 10000i,1000n,20000p,200000b,200000s
  <C:\Users\tonie\AppData\Local\MiKTeX\fonts/pk/ljfour/jknappen/ec/dpi600\ecbx
 1440.pk> <C:\Users\tonie\AppData\Local\MiKTeX\fonts/pk/ljfour/jknappen/ec/dpi60
 0\ecti1200.pk> <C:\Users\tonie\AppData\Local\MiKTeX\fonts/pk/ljfour/jknappen/ec
@@ -565,9 +577,9 @@ ljfour/jknappen/ec/dpi600\ecbx1728.pk> <C:\Users\tonie\AppData\Local\MiKTeX\fon
 ts/pk/ljfour/jknappen/ec/dpi600\ecrm1200.pk> <C:\Users\tonie\AppData\Local\MiKT
 eX\fonts/pk/ljfour/jknappen/ec/dpi600\ecbx2074.pk> <C:\Users\tonie\AppData\Loca
 l\MiKTeX\fonts/pk/ljfour/jknappen/ec/dpi600\ecrm1440.pk>
-Output written on relazione.pdf (5 pages, 3601181 bytes).
+Output written on relazione.pdf (6 pages, 3659235 bytes).
 PDF statistics:
- 427 PDF objects out of 1000 (max. 8388607)
- 27 named destinations out of 1000 (max. 500000)
- 147 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 453 PDF objects out of 1000 (max. 8388607)
+ 30 named destinations out of 1000 (max. 500000)
+ 152 words of extra memory for PDF output out of 10000 (max. 10000000)
 

@@ -199,15 +199,47 @@ e le relative ampiezze in bit:
 % Motivazione delle scelte implementative principali.
 
 \subsection{Macchina a Stati Finiti}
-% Descrizione degli stati e delle transizioni.
-% Inserire un diagramma degli stati (figura).
+
+La logica di controllo e' modellata con una FSM di tipo Moore a 4 stati:
+\texttt{S\_RST}, \texttt{S\_IDLE}, \texttt{S\_BUSY}, \texttt{S\_DONE}.
+La scelta Moore e' stata adottata per mantenere \texttt{o\_done} funzione del solo stato,
+in modo stabile e facilmente verificabile rispetto al protocollo \texttt{START/DONE}.
 
 \begin{figure}[H]
     \centering
-    % \includegraphics[width=0.85\textwidth]{fsm.png}
-    \caption{Diagramma della macchina a stati finiti.}
+    \includegraphics[width=0.88\textwidth]{fsm.png}
     \label{fig:fsm}
 \end{figure}
+
+Il comportamento degli stati e' il seguente:
+\begin{itemize}
+    \item \texttt{S\_RST}: fase di inizializzazione dopo reset asincrono. Il modulo mantiene
+    \texttt{o\_done = 1} e forza la scrittura di 0 in memoria all'indirizzo 0;
+    \item \texttt{S\_IDLE}: stato di attesa operazione, con \texttt{o\_done = 0}. Con
+    \texttt{i\_start = 1} vengono campionati gli ingressi operativi;
+    \item \texttt{S\_BUSY}: esecuzione dell'operazione selezionata. In questo stato il segnale
+    \texttt{o\_done} resta basso;
+    \item \texttt{S\_DONE}: completamento operazione, con \texttt{o\_done = 1}, mantenuto alto
+    fino a quando \texttt{i\_start} non torna a 0.
+\end{itemize}
+
+\noindent
+Dal terzo stato (\texttt{S\_BUSY}) la transizione successiva dipende, nel modello completo,
+da un segnale interno di completamento (\texttt{op\_complete}):
+finche' \texttt{op\_complete = 0} la macchina resta in \texttt{S\_BUSY}, mentre con
+\texttt{op\_complete = 1} passa a \texttt{S\_DONE}. 
+
+\paragraph{Dimostrazione di minimalita':}
+Basta notare che sicuramente \texttt{S\_RST} e \texttt{S\_DONE} sono incompatibili, essendo le uscite di \texttt{S\_DONE} e \texttt{S\_IDLE} diverse. Similmente si puo' vedere che anche \texttt{S\_IDLE} e \texttt{S\_BUSY} sono incompatibili. La FSM e', quindi, gia' minima.
+
+\paragraph{Riferimenti al codice}
+Le scelte sopra descritte sono riflesse direttamente nell'implementazione VHDL:
+\begin{itemize}
+    \item dichiarazione degli stati in \texttt{type state\_type is (S\_RST, S\_IDLE, S\_BUSY, S\_DONE)};
+    \item registro di stato con segnali \texttt{current\_state} e \texttt{next\_state};
+    \item processo \texttt{lambda} per la funzione di stato prossimo;
+    \item processo \texttt{delta} per la funzione di uscita (in particolare \texttt{o\_done}).
+\end{itemize}
 
 \subsection{Implementazione VHDL}
 % Frammenti di codice rilevanti con spiegazione.
