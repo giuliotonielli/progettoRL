@@ -26,103 +26,105 @@ architecture Behavioral of project_reti_logiche is
     constant MAX_TASKS : integer := 31;
 
     type state_t is (
-        RST_INIT,
-        RST_WAIT,
-        IDLE,
-        APPLY_OP,
-        WRITE_COUNT,
-        WRITE_TASKS,
-        WRITE_WAIT,
-        DONE_HIGH
+        S_RST_INIT,
+        S_RST_WAIT,
+        S_IDLE,
+        S_APPLY_OP,
+        S_WRITE_COUNT,
+        S_WRITE_TASKS,
+        S_WRITE_WAIT,
+        S_DONE_HIGH
     );
 
     type task_array_t is array (1 to MAX_TASKS) of std_logic_vector(7 downto 0);
 
-    signal state       : state_t;
-    signal task_list   : task_array_t;
-    signal task_count  : integer range 0 to MAX_TASKS;
-    signal write_index : integer range 0 to MAX_TASKS;
+    signal current_state : state_t;
+    signal task_list     : task_array_t;
+    signal task_count    : integer range 0 to MAX_TASKS;
+    signal write_index   : integer range 0 to MAX_TASKS;
 
-    signal op_reg      : std_logic_vector(1 downto 0);
-    signal id_reg      : std_logic_vector(5 downto 0);
-    signal prio_reg    : std_logic_vector(1 downto 0);
-    signal out_id_reg  : std_logic_vector(5 downto 0);
+    signal op_reg        : std_logic_vector(1 downto 0);
+    signal id_reg        : std_logic_vector(5 downto 0);
+    signal prio_reg      : std_logic_vector(1 downto 0);
+    signal out_id_reg    : std_logic_vector(5 downto 0);
 
 begin
 
     o_task_id <= out_id_reg;
 
-    o_done <= '1' when (state = RST_INIT)
-                    or (state = RST_WAIT)
-                    or (state = DONE_HIGH)
-              else '0';
-
-    -- Processo combinatorio: pilota i segnali verso la memoria
-    mem_out : process (state, task_count, write_index, task_list)
+    output_logic : process(current_state, task_count, write_index, task_list)
     begin
+        o_done     <= '0';
         o_mem_en   <= '0';
         o_mem_we   <= '0';
         o_mem_addr <= (others => '0');
         o_mem_data <= (others => '0');
 
-        case state is
-            when RST_INIT =>
+        case current_state is
+            when S_RST_INIT =>
+                o_done     <= '1';
                 o_mem_en   <= '1';
                 o_mem_we   <= '1';
                 o_mem_addr <= (others => '0');
                 o_mem_data <= (others => '0');
 
-            when WRITE_COUNT =>
+            when S_RST_WAIT =>
+                o_done <= '1';
+
+            when S_WRITE_COUNT =>
                 o_mem_en   <= '1';
                 o_mem_we   <= '1';
                 o_mem_addr <= (others => '0');
                 o_mem_data <= std_logic_vector(to_unsigned(task_count, 8));
 
-            when WRITE_TASKS =>
+            when S_WRITE_TASKS =>
                 o_mem_en   <= '1';
                 o_mem_we   <= '1';
                 o_mem_addr <= std_logic_vector(to_unsigned(write_index, 16));
                 o_mem_data <= task_list(write_index);
+
+            when S_DONE_HIGH =>
+                o_done <= '1';
 
             when others =>
                 null;
         end case;
     end process;
 
-    fsm : process (i_clk, i_rst)
+    fsm_datapath : process(i_clk, i_rst)
         variable v_list  : task_array_t;
         variable v_count : integer range 0 to MAX_TASKS;
         variable v_pos   : integer range 1 to MAX_TASKS;
         variable v_entry : std_logic_vector(7 downto 0);
     begin
         if i_rst = '1' then
-            state       <= RST_INIT;
-            task_list   <= (others => (others => '0'));
-            task_count  <= 0;
-            write_index <= 0;
-            op_reg      <= (others => '0');
-            id_reg      <= (others => '0');
-            prio_reg    <= (others => '0');
-            out_id_reg  <= (others => '0');
+            current_state <= S_RST_INIT;
+            task_list     <= (others => (others => '0'));
+            task_count    <= 0;
+            write_index   <= 0;
+            op_reg        <= (others => '0');
+            id_reg        <= (others => '0');
+            prio_reg      <= (others => '0');
+            out_id_reg    <= (others => '0');
 
         elsif rising_edge(i_clk) then
-            case state is
+            case current_state is
 
-                when RST_INIT =>
-                    state <= RST_WAIT;
+                when S_RST_INIT =>
+                    current_state <= S_RST_WAIT;
 
-                when RST_WAIT =>
-                    state <= IDLE;
+                when S_RST_WAIT =>
+                    current_state <= S_IDLE;
 
-                when IDLE =>
+                when S_IDLE =>
                     if i_start = '1' then
-                        op_reg   <= i_op;
-                        id_reg   <= i_task_id;
-                        prio_reg <= i_task_priority;
-                        state    <= APPLY_OP;
+                        op_reg        <= i_op;
+                        id_reg        <= i_task_id;
+                        prio_reg      <= i_task_priority;
+                        current_state <= S_APPLY_OP;
                     end if;
 
-                when APPLY_OP =>
+                when S_APPLY_OP =>
                     v_list  := task_list;
                     v_count := task_count;
                     out_id_reg <= (others => '0');
@@ -171,37 +173,43 @@ begin
                                 v_count := v_count + 1;
                             end if;
 
-                        when others =>
+                        when "11" =>
                             v_count := 0;
+
+                        when others =>
+                            null;
                     end case;
 
-                    task_list   <= v_list;
-                    task_count  <= v_count;
-                    write_index <= 0;
-                    state       <= WRITE_COUNT;
+                    task_list     <= v_list;
+                    task_count    <= v_count;
+                    write_index   <= 0;
+                    current_state <= S_WRITE_COUNT;
 
-                when WRITE_COUNT =>
+                when S_WRITE_COUNT =>
                     if task_count = 0 then
-                        state <= WRITE_WAIT;
+                        current_state <= S_WRITE_WAIT;
                     else
-                        write_index <= 1;
-                        state       <= WRITE_TASKS;
+                        write_index   <= 1;
+                        current_state <= S_WRITE_TASKS;
                     end if;
 
-                when WRITE_TASKS =>
+                when S_WRITE_TASKS =>
                     if write_index = task_count then
-                        state <= WRITE_WAIT;
+                        current_state <= S_WRITE_WAIT;
                     else
                         write_index <= write_index + 1;
                     end if;
 
-                when WRITE_WAIT =>
-                    state <= DONE_HIGH;
+                when S_WRITE_WAIT =>
+                    current_state <= S_DONE_HIGH;
 
-                when DONE_HIGH =>
+                when S_DONE_HIGH =>
                     if i_start = '0' then
-                        state <= IDLE;
+                        current_state <= S_IDLE;
                     end if;
+
+                when others =>
+                    current_state <= S_IDLE;
 
             end case;
         end if;
