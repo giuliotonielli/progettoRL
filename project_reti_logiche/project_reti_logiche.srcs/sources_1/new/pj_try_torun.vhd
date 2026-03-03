@@ -43,21 +43,19 @@ architecture Behavioral of project_reti_logiche_fsm_min is
     signal op10_i : integer range 0 to 2 := 0;
 
     signal op_done    : std_logic := '0';
-    signal op_complete: std_logic;
-    signal new_in_sig : std_logic_vector(7 downto 0);
 
 begin
 
     o_task_id   <= out_task_id;
-    op_complete <= op_done;
 
     delta : process(current_state, op, n_cicle, idx, task_count,
                     mem_data_reg, pos_in, op10_i,
-                    task_id, task_priority)
+                    task_id, task_priority )
         
     variable priority     : unsigned(1 downto 0);
+    variable new_in_v     : std_logic_vector(7 downto 0);
 
-    begin
+begin
         o_done     <= '0';
         o_mem_en   <= '0';
         o_mem_we   <= '0';
@@ -103,12 +101,12 @@ begin
                             if priority < 3 then priority := priority + 1; 
                                end if;
                                    
-                            new_in_sig <= mem_data_reg(7 downto 2) & std_logic_vector(priority);
+                            new_in_v   := mem_data_reg(7 downto 2) & std_logic_vector(priority);
+                            o_mem_data <= new_in_v;
 
                             o_mem_en   <= '1';
                             o_mem_we   <= '1';
                             o_mem_addr <= std_logic_vector(to_unsigned(idx, 16));
-                            o_mem_data <= new_in_sig;
                         end if;
 
                    
@@ -121,6 +119,7 @@ begin
                     --   salva ID (in register), leggi mem[2] se count≥2
                     -- n_cicle=3..N+1   scrivi mem[idx-1] con mem_data_reg (shift)
                     -- n_cicle=N+2 scrivi nuovo contatore in mem[0]
+                    -- VERIFICA TIMING AGGIORNAMENTO IDX E SCRITTURA
                     
                     when "01" =>
                         if n_cicle = 0 then
@@ -196,7 +195,7 @@ begin
                                 if n_cicle = 0 then
                                     o_mem_en   <= '1';
                                     o_mem_we   <= '1';
-                                    o_mem_addr <= std_logic_vector(to_unsigned(insert_pos, 16));
+                                    o_mem_addr <= std_logic_vector(to_unsigned(pos_in, 16));
                                     o_mem_data(7 downto 2) <= task_id ;
                                     o_mem_data(1 downto 0) <= task_priority;
                                         
@@ -229,7 +228,7 @@ begin
     end process;
 
 
-    lambda : process(current_state, i_start, op_complete)
+    lambda : process(current_state, i_start, op_done)
     begin
         next_state <= current_state;
         case current_state is
@@ -240,7 +239,7 @@ begin
                     next_state <= S_BUSY;
                 end if;
             when S_BUSY =>
-                if op_complete = '1' then
+                if op_done = '1' then
                     next_state <= S_DONE;
                 end if;
             when S_DONE =>
