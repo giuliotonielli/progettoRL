@@ -55,7 +55,7 @@ begin
                     mem_data_reg, pos_in, op10_i,
                     task_id, task_priority)
         
-        variable priority     : unsigned(1 downto 0);
+    variable priority     : unsigned(1 downto 0);
 
     begin
         o_done     <= '0';
@@ -93,21 +93,22 @@ begin
                         elsif n_cicle = 1 then
                             if task_count > 0 then
                                 o_mem_en   <= '1';
-                                o_mem_addr <= std_logic_vector(to_unsigned(1, 16));
+                                o_mem_addr <= std_logic_vector(to_unsigned(1, 16)); -- 1 o idx?
                             end if;
                         elsif n_cicle mod 2 = 0 then
                             o_mem_en   <= '1';
-                            o_mem_addr <= std_logic_vector(to_unsigned(idx, 16));
+                            o_mem_addr <= std_logic_vector(to_unsigned(idx, 16)); -- serve o l'ho già messo nel ciclo sopra?
                         else
                             priority := unsigned(mem_data_reg(1 downto 0));
                             if priority < 3 then priority := priority + 1; 
                                end if;
-                            new_in_sig(7 downto 2)   <= mem_data_reg(7 downto 2) 
-                            new_in_sig(1 downto 0)   <= std_logic_vector(priority);
+                                   
+                            new_in_sig <= mem_data_reg(7 downto 2) & std_logic_vector(priority);
+
                             o_mem_en   <= '1';
                             o_mem_we   <= '1';
                             o_mem_addr <= std_logic_vector(to_unsigned(idx, 16));
-                            o_mem_data <= new_in;
+                            o_mem_data <= new_in_sig;
                         end if;
 
                    
@@ -136,7 +137,7 @@ begin
                                 o_mem_en   <= '1';
                                 o_mem_addr <= std_logic_vector(to_unsigned(2, 16));
                             end if;
-                        elsif n_cicle <= task_count + 1 then
+                        elsif n_cicle = task_count + 1 then
                             -- scrivi mem_data_reg (quello prima) in mem[idx-1]
                             o_mem_en   <= '1';
                             o_mem_we   <= '1';
