@@ -2,7 +2,7 @@ library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 use IEEE.NUMERIC_STD.ALL;
 
-entity project_reti_logiche_fsm_min is
+entity project_reti_logiche is
     port (
         i_clk           : in  std_logic;
         i_rst           : in  std_logic;
@@ -20,7 +20,7 @@ entity project_reti_logiche_fsm_min is
     );
 end project_reti_logiche;
 
-architecture Behavioral of project_reti_logiche_fsm_min is
+architecture Behavioral of project_reti_logiche is
 
     type state_type is (S_RST, S_IDLE, S_BUSY, S_DONE);
     signal next_state, current_state : state_type;
