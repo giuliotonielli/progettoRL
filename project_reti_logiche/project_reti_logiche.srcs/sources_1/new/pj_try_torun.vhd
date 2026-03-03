@@ -20,7 +20,7 @@ entity project_reti_logiche_fsm_min is
     );
 end project_reti_logiche;
 
-architecture Behavioral of project_reti_logiche is
+architecture Behavioral of project_reti_logiche_fsm_min is
 
     type state_type is (S_RST, S_IDLE, S_BUSY, S_DONE);
     signal next_state, current_state : state_type;
