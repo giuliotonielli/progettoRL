@@ -44,6 +44,7 @@ architecture Behavioral of project_reti_logiche is
 
     signal op_done    : std_logic := '0';
     signal op_complete: std_logic;
+    signal new_in_sig : std_logic_vector(7 downto 0);
 
 begin
 
@@ -55,7 +56,6 @@ begin
                     task_id, task_priority)
         
         variable priority     : unsigned(1 downto 0);
-        variable new_in : std_logic_vector(7 downto 0);
 
     begin
         o_done     <= '0';
@@ -102,8 +102,8 @@ begin
                             priority := unsigned(mem_data_reg(1 downto 0));
                             if priority < 3 then priority := priority + 1; 
                                end if;
-                            new_in(7 downto 2)   := mem_data_reg(7 downto 2) 
-                            new_in(1 downto 0)   := std_logic_vector(priority);
+                            new_in_sig(7 downto 2)   <= mem_data_reg(7 downto 2) 
+                            new_in_sig(1 downto 0)   <= std_logic_vector(priority);
                             o_mem_en   <= '1';
                             o_mem_we   <= '1';
                             o_mem_addr <= std_logic_vector(to_unsigned(idx, 16));
