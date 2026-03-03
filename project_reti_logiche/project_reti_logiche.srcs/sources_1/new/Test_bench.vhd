@@ -206,3 +206,7 @@ begin
     end process;
 
 end architecture;
+
+    --CASI POSSIBILI DA AGGIUNGERE:
+    --Rimozione da lista vuota,Saturazione priorità , Inserimento con priorità già presente , Lista piena , Shift piu di 1 task , Svuota lista
+
