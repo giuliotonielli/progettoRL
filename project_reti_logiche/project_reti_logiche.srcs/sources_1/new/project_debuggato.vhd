@@ -264,19 +264,19 @@ begin
                             n_cicle <= 1;
                         elsif n_cicle = 1 then
                             task_count <= to_integer(unsigned(i_mem_data));
-                            if to_integer(unsigned(i_mem_data)) = 0 then
+                            if to_integer(unsigned(i_mem_data)) = 0 then      --se non ho task, non posso mettere direttamente task_count
                                 op_done <= '1';
                             else
-                                idx     <= 1;
+                                idx     <= 1;     --se ne ho altri aggiorna idx e n_cicle
                                 n_cicle <= 2;
                             end if;
-                        elsif n_cicle mod 2 = 0 then
+                        elsif n_cicle mod 2 = 0 then --è il ciclo in cui leggo
                             mem_data_reg <= i_mem_data;
                             n_cicle      <= n_cicle + 1;
-                        else
-                            if idx = task_count then
+                        else                           --è il ciclo in cui modifico(nella logica)
+                            if idx = task_count then   --se sono alla fine
                                 op_done <= '1';
-                            else
+                            else                             --altrimenti aggiorno e proseguo
                                 idx     <= idx + 1;          --aggiornamento idx
                                 n_cicle <= n_cicle + 1;      --aggiornamento n_cicle
                             end if;
@@ -288,39 +288,30 @@ begin
                             n_cicle <= 1;
                         elsif n_cicle = 1 then
                             task_count <= to_integer(unsigned(i_mem_data));
-                            if to_integer(unsigned(i_mem_data)) = 0 then
+                            if to_integer(unsigned(i_mem_data)) = 0 then      --non ho task
                                 op_done <= '1';
                             else
                                 n_cicle <= 2;
                                 idx     <= 2;
                             end if;
                         elsif n_cicle = 2 then
-                            -- i_mem_data = mem[1]: salva out_task_id
-                            out_task_id <= i_mem_data(7 downto 2);
+                            out_task_id <= i_mem_data(7 downto 2);  --devo salvare ID task che voglio dare in uscita
                             if task_count = 1 then
-                                -- nessuno shift: vai a scrivere contatore
-                                n_cicle <= 2 * task_count;
+                                n_cicle <= 2 * task_count;  --magari ne aggiungo/tolgo 
                             else
                                 n_cicle <= 3;
                             end if;
                         elsif n_cicle mod 2 = 1 and n_cicle >= 3 then
-                            -- ciclo dispari: i_mem_data = mem[idx] appena letto
-                            -- il delta scrive mem[idx-1] con i_mem_data
-                            -- register: avanza idx e n_cicle
                             if idx = task_count then
-                                -- ultimo shift fatto: vai a scrivere contatore
-                                n_cicle <= 2 * task_count;
+                                n_cicle <= 2 * task_count; --uguale a sopra , devo scrivere il contatore
                             else
                                 idx     <= idx + 1;
                                 n_cicle <= n_cicle + 1;
                             end if;
                         elsif n_cicle mod 2 = 0 and n_cicle >= 4 then
-                            -- ciclo pari: lettura mem[idx] emessa nel delta
-                            -- nessuna azione nel register tranne avanzare
                             n_cicle <= n_cicle + 1;
                         elsif n_cicle = 2 * task_count then
-                            -- scrivi contatore
-                            op_done <= '1';
+                            op_done <= '1';          --scrivo il contatore aggiornato
                         end if;
 
                     when "10" =>
@@ -330,8 +321,8 @@ begin
                                     n_cicle <= 1;
                                 elsif n_cicle = 1 then
                                     task_count <= to_integer(unsigned(i_mem_data));
-                                    if to_integer(unsigned(i_mem_data)) = 0 then
-                                        pos_in  <= 1;
+                                    if to_integer(unsigned(i_mem_data)) = 0 then    
+                                        pos_in  <= 1;                -- se non ho task la posizione in cui aggiungo è la 1
                                         op10_i  <= 2;
                                         n_cicle <= 0;
                                     else
@@ -343,7 +334,7 @@ begin
                                     n_cicle      <= n_cicle + 1;
                                 else
                                     if unsigned(mem_data_reg(1 downto 0)) > unsigned(task_priority) then
-                                        pos_in  <= idx;
+                                        pos_in  <= idx; --come assegno pos_in
                                         idx     <= task_count;
                                         op10_i  <= 1;
                                         n_cicle <= 0;
@@ -389,7 +380,7 @@ begin
                         if n_cicle = 0 then
                             n_cicle <= 1;
                         elsif n_cicle = 1 then
-                            op_done <= '1';
+                            op_done <= '1';             --QUA SE VOGLIO AGGIUNGERE ANCHE METTERE TUTTE LE CELLE A ZERO DEVO AGGIUNGERE IL PROSEGUIMENTO
                         end if;
 
                     when others => null;
