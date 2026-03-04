@@ -48,8 +48,8 @@ begin
         variable priority_v : unsigned(1 downto 0);
         variable new_task_v : std_logic_vector(7 downto 0);
     begin                                                         --inizializzo il tutto
-        priority_v := (others => '0');
-        new_task_v := (others => '0');
+        --priority_v := (others => '0');
+        --new_task_v := (others => '0');
         o_done     <= '0';
         o_mem_en   <= '0';
         o_mem_we   <= '0';
@@ -60,7 +60,8 @@ begin
 
            
             when S_RST =>             --se sono nel primo stato
-                if n_cicle = 0 then   --se sono al primo ciclo
+                --if n_cicle = 0 then   --se sono al primo ciclo
+                    o_done     <= '1';
                     o_mem_en   <= '1';       --abilito lettura e scrittura
                     o_mem_we   <= '1';
                     o_mem_addr <= (others => '0');   --indirizzo 0
@@ -79,15 +80,13 @@ begin
                         if n_cicle = 0 then    --se sono al primo ciclo . Per aggiornamento in un altro pezzo del codice (x non scrivere "come in C") 
                             o_mem_en   <= '1';   -- abilito lettura
                             o_mem_addr <= (others => '0');   --leggo quello che c'è all'indirizzo 0
-                        elsif n_cicle = 1 then      --se sono al secondo ciclo
-                            if task_count > 0 then    -- se task count(quello che ho letto all'indirizzo 0) è maggiore di zero 
+                
+                        elsif n_cicle = 2 then      --se sono al secondo ciclo
+                            --if task_count > 0 then    -- se task count(quello che ho letto all'indirizzo 0) è maggiore di zero 
                                 o_mem_en   <= '1';     -- abilito lettura
                                 o_mem_addr <= std_logic_vector(to_unsigned(1, 16));   --metto contenuto della prima cella(cella n.1 che continene il primo task)
-                            end if;
-                        elsif n_cicle mod 2 = 0 then    --se sono al ciclo 2(ma da 2 in poi ogni volta che è pari) .(potrei aggiungere for su idx ma sarebbe da C vedo di gestire d'altra parte)
-                            o_mem_en   <= '1';                                            --abilito lettura
-                            o_mem_addr <= std_logic_vector(to_unsigned(idx, 16));         --metto al posto dell'indirizzo quello che c'è nella cella idx
-                        else
+                            --end if;
+                        elsif n_cicle = 4 then    --se sono al ciclo 4 .(potrei aggiungere for su idx ma sarebbe da C vedo di gestire d'altra parte)
                             priority_v := unsigned(mem_data_reg(1 downto 0));       --altrimenti da ciclo 3 (ogni volta che è dispari) . metto al posto di variabile priority quella della cella
                             if priority_v < 3 then priority_v := priority_v + 1;     --se è minore di 3 aggiungo 1 alla variabile (decremento priorita) SEGNALO POSSIBILE CASO TEST PRIORITY>3
                                end if;
@@ -104,28 +103,37 @@ begin
                         if n_cicle = 0 then    --se sono al primo ciclo 
                             o_mem_en   <= '1';   -- abilito lettura
                             o_mem_addr <= (others => '0');   -- leggo ciò che c'è alla cella di indirizzo 0(il task_count)
-                        elsif n_cicle = 1 then --se sono al secondo ciclo
+
+                        elsif n_cicle = 2 then --se sono al secondo ciclo
                             --task_count <= mem_data_reg; capisci se puoi metterlo altrove
-                            if task_count > 0 then     -- se il task_count è maggiore di 0
+                            --if task_count > 0 then     -- se il task_count è maggiore di 0
                                 o_mem_en   <= '1';                                    --abilito lettura e leggo ciò che c'è alla cella 1 cioè il primo task
                                 o_mem_addr <= std_logic_vector(to_unsigned(1, 16));
-                            end if;
-                        elsif n_cicle = 2 then  -- se sono al terzo ciclo  vuol dire che la prima cella è ok
+                            --end if;
+                        elsif n_cicle = 4 then  -- se sono al terzo ciclo  vuol dire che la prima cella è ok
                             --o_task_id  <= i_mem_data(7 downto 2);  -- metto al task out quello che c'era nella prima cella(letta al ciclo precedente xk se mem sincrona ricevo in questo ciclo)
-                            if task_count >= 2 then-- se ho almeno 2 task 
+                            --if task_count >= 2 then-- se ho almeno 2 task 
                                 o_mem_en   <= '1';          --abilito lettura
-                                o_mem_addr <= std_logic_vector(to_unsigned(2, 16));  --leggo ciò che c'è all'indirizzo 2
-                            end if;
-                        elsif n_cicle mod 2 = 0 then  -- se sono ad un ciclo pari abilito lettura leggo cella ad idx(capire aggiornamento idx)
+                                o_mem_addr <= std_logic_vector(to_unsigned(idx, 16));  --leggo ciò che c'è all'indirizzo 2
+                            --end if;
+
+                        elsif n_cicle = 6 then  -- se sono ad un ciclo pari abilito lettura leggo cella ad idx
                             o_mem_en   <= '1';
-                            o_mem_addr <= std_logic_vector(to_unsigned(idx, 16));  --qua leggo ciò che ho all'indirizzo 
-                        elsif n_cicle mod 2 = 1 and n_cicle >= 3 then  -- se sono ad un ciclo dispari e maggiore o uguale a 3 abilito lettura e scrittura 
+                            o_mem_we   <= '1';
+                            o_mem_addr <= std_logic_vector(to_unsigned(idx - 1, 16));--qua leggo ciò che ho all'indirizzo 
+                            o_mem_data <= mem_data_reg;
+
+                        elsif n_cicle = 10 then  -- se sono ad un ciclo dispari e maggiore o uguale a 3 abilito lettura e scrittura 
                             o_mem_en   <= '1';   
                             o_mem_we   <= '1';
-                            o_mem_addr <= std_logic_vector(to_unsigned(idx - 1, 16));  --leggo quello che c'è all'indice precedente
-                            o_mem_data <= mem_data_reg;                              --salvo quello che ho letto al ciclo precedente , cioè indirizzo idx
-                        end if;
-
+                            o_mem_addr <= (others => '0');  --leggo quello che c'è all'indice precedente
+                            if task_count >= 1 then
+                                o_mem_data <= std_logic_vector(to_unsigned(task_count - 1 , 8) ) ;
+                            else 
+                                o_mem_data <= (others =>'0') ;
+                            end if;
+                        end if ;
+      
                     
                     when "10" =>
                         case op10_i is
@@ -133,27 +141,23 @@ begin
                                 if n_cicle = 0 then  --se sono al primo ciclo abilito lettura e leggo quello che ho all'indirizzo 0 (il task_count)
                                     o_mem_en   <= '1';
                                     o_mem_addr <= (others => '0');
-                                elsif n_cicle = 1 then --se sono al secondo ciclo non faccio niente
-                                    null;
-                                elsif n_cicle mod 2 = 0 then --se sono a cicli pari maggiori o uguali a n_cicle 2 abilito lettura e leggo la cella
+                            
+                                elsif n_cicle = 2 then --se sono al secondo ciclo non faccio niente
                                     o_mem_en   <= '1';
                                     o_mem_addr <= std_logic_vector(to_unsigned(idx, 16));
-                                else                          --a quelli dispari non faccio niente
-                                    null;
                                 end if;
+                                
 
                             when 1 =>
                                 if n_cicle = 0 then --primo ciclo abilito lettura e leggo
                                     o_mem_en   <= '1';
                                     o_mem_addr <= std_logic_vector(to_unsigned(idx, 16));
-                                elsif n_cicle mod 2 = 1 then  --cicli dispari abilito lettura e scrittura e leggo quello dopo salvandomi il dato di quello letto prima
+                                
+                                elsif n_cicle = 2 then  --cicli dispari abilito lettura e scrittura e leggo quello dopo salvandomi il dato di quello letto prima
                                     o_mem_en   <= '1';
                                     o_mem_we   <= '1';
                                     o_mem_addr <= std_logic_vector(to_unsigned(idx + 1, 16));
                                     o_mem_data <= mem_data_reg;
-                                else                          -- cicli pari abilito lettura della cella idx della memoria (idx lo gestisco sotto nel register)
-                                    o_mem_en   <= '1';
-                                    o_mem_addr <= std_logic_vector(to_unsigned(idx, 16));
                                 end if;
 
                             when 2 =>
@@ -163,6 +167,7 @@ begin
                                     o_mem_addr            <= std_logic_vector(to_unsigned(pos_in, 16));  --la memoria deve guardare la cella all'indirizzo pos_in
                                     o_mem_data(7 downto 2) <= task_id;                   --scrivi il dato alla posizione pos in con relativi id e priority
                                     o_mem_data(1 downto 0) <= task_priority;
+
                                 elsif n_cicle = 1 then  --se sono al secondo ciclo abilito lettura e scrittura 
                                     o_mem_en   <= '1';
                                     o_mem_we   <= '1';
@@ -200,18 +205,22 @@ begin
                 if n_cicle = 1 then   --se sono al secondo ciclo(n_cicle parte da 0) vado al prossimo stato xk ho finito
                     next_state <= S_IDLE;
                 end if;
+                    
             when S_IDLE =>
                 if i_start = '1' then
                     next_state <= S_BUSY;
                 end if;
+                    
             when S_BUSY =>
                 if op_done = '1' then
                     next_state <= S_DONE;
                 end if;
+                    
             when S_DONE =>
                 if i_start = '0' then
                     next_state <= S_IDLE;
                 end if;
+                    
             when others =>
                 next_state <= S_IDLE;
         end case;
@@ -240,15 +249,14 @@ begin
             op_done       <= '0';
 
             if current_state = S_RST then
-                if n_cicle = 0 then
                     n_cicle <= 1;
-                end if;
             end if;
 
             if current_state = S_IDLE and i_start = '1' then
                 op            <= i_op;
                 task_id       <= i_task_id;
                 task_priority <= i_task_priority;
+                task_count    <= 0;
                 n_cicle       <= 0;
                 idx           <= 1;
                 pos_in        <= 1;
@@ -262,6 +270,7 @@ begin
                     when "00" =>
                         if n_cicle = 0 then
                             n_cicle <= 1;
+                    
                         elsif n_cicle = 1 then
                             task_count <= to_integer(unsigned(i_mem_data));
                             if to_integer(unsigned(i_mem_data)) = 0 then      --se non ho task, non posso mettere direttamente task_count
@@ -270,15 +279,20 @@ begin
                                 idx     <= 1;     --se ne ho altri aggiorna idx e n_cicle
                                 n_cicle <= 2;
                             end if;
-                        elsif n_cicle mod 2 = 0 then --è il ciclo in cui leggo
-                            mem_data_reg <= i_mem_data;
-                            n_cicle      <= n_cicle + 1;
-                        else                           --è il ciclo in cui modifico(nella logica)
-                            if idx = task_count then   --se sono alla fine
-                                op_done <= '1';
-                            else                             --altrimenti aggiorno e proseguo
+                                
+                        elsif n_cicle = 2  then --è il ciclo in cui leggo
+                              n_cicle <= 3 ;
+                                
+                        elsif n_cicle = 3 then                          --è il ciclo in cui modifico(nella logica)
+                            mem_data_reg <= i_mem_data ; 
+                            n_cicle <= 4 ;
+                
+                        elsif n_cicle = 4 then
+                            if idx = task_count then
+                                op_done = '1' ;
+                            else 
                                 idx     <= idx + 1;          --aggiornamento idx
-                                n_cicle <= n_cicle + 1;      --aggiornamento n_cicle
+                                n_cicle <= 2;      --aggiornamento n_cicle
                             end if;
                         end if;
 
@@ -286,39 +300,58 @@ begin
                     when "01" =>
                         if n_cicle = 0 then
                             n_cicle <= 1;
+                            
                         elsif n_cicle = 1 then
                             task_count <= to_integer(unsigned(i_mem_data));
                             if to_integer(unsigned(i_mem_data)) = 0 then      --non ho task
                                 op_done <= '1';
                             else
                                 n_cicle <= 2;
-                                idx     <= 2;
                             end if;
+                                
                         elsif n_cicle = 2 then
+                            n_cicle <= 3 ;
+
+                        elsif n_cicle = 3 then
                             out_task_id <= i_mem_data(7 downto 2);  --devo salvare ID task che voglio dare in uscita
                             if task_count = 1 then
-                                n_cicle <= 2 * task_count;  --magari ne aggiungo/tolgo 
+                                n_cicle <= 10;  --vai ad agg task_count
                             else
-                                n_cicle <= 3;
+                                idx     <= 2;
+                                n_cicle <= 4;
                             end if;
-                        elsif n_cicle mod 2 = 1 and n_cicle >= 3 then
+                                
+                        elsif n_cicle = 4 then
+                            n_cicle <= 5;
+
+                        elsif n_cicle = 5 then
+                            mem_data_reg <= i_mem_data;
+                                n_cicle <= 6;
+
+                        elsif n_cicle = 6 then
                             if idx = task_count then
-                                n_cicle <= 2 * task_count; --uguale a sopra , devo scrivere il contatore
+                                n_cicle <= 10; --uguale a sopra , devo agg task_count 
                             else
                                 idx     <= idx + 1;
-                                n_cicle <= n_cicle + 1;
+                                n_cicle <= 4;
                             end if;
-                        elsif n_cicle mod 2 = 0 and n_cicle >= 4 then
-                            n_cicle <= n_cicle + 1;
-                        elsif n_cicle = 2 * task_count then
-                            op_done <= '1';          --scrivo il contatore aggiornato
+
+                        elsif n_cicle = 10 then
+                            n_cicle <= 11;
+
+                        elsif n_cicle = 11 then
+                            op_done = '1';
+                                    
                         end if;
+                       
 
                     when "10" =>
                         case op10_i is
+                            
                             when 0 =>
                                 if n_cicle = 0 then
                                     n_cicle <= 1;
+                            
                                 elsif n_cicle = 1 then
                                     task_count <= to_integer(unsigned(i_mem_data));
                                     if to_integer(unsigned(i_mem_data)) = 0 then    
@@ -329,11 +362,12 @@ begin
                                         idx     <= 1;
                                         n_cicle <= 2;
                                     end if;
-                                elsif n_cicle mod 2 = 0 then
-                                    mem_data_reg <= i_mem_data;
-                                    n_cicle      <= n_cicle + 1;
-                                else
-                                    if unsigned(mem_data_reg(1 downto 0)) > unsigned(task_priority) then
+                                        
+                                elsif n_cicle = 2 then
+                                    n_cicle <= 3;
+                                        
+                                elsif n_cicle = 3 then
+                                    if unsigned(i_mem_data(1 downto 0)) > unsigned(task_priority) then
                                         pos_in  <= idx; --come assegno pos_in
                                         idx     <= task_count;
                                         op10_i  <= 1;
@@ -344,7 +378,7 @@ begin
                                         n_cicle <= 0;
                                     else
                                         idx     <= idx + 1;
-                                        n_cicle <= n_cicle + 1;
+                                        n_cicle <= 2;
                                     end if;
                                 end if;
 
@@ -352,24 +386,32 @@ begin
                 
                                 if n_cicle = 0 then
                                     n_cicle <= 1;
-                                elsif n_cicle mod 2 = 1 then
+                                    
+                                elsif n_cicle = 1 then
                                     mem_data_reg <= i_mem_data;
+                                    n_cicle <= 2;
+
+                                elsif n_cicle = 2 then
                                     if idx = pos_in then
                                         op10_i  <= 2;
                                         n_cicle <= 0;
                                     else
                                         idx     <= idx - 1;
-                                        n_cicle <= n_cicle + 1;
+                                        n_cicle <= 0;
                                     end if;
-                                else
-                                    n_cicle <= n_cicle + 1;
+                                
                                 end if;
 
                             when 2 =>
                                 if n_cicle = 0 then
                                     n_cicle <= 1;
+                                    
                                 elsif n_cicle = 1 then
+                                    n_cicle <= 2;
+
+                                elsif n_cicle = 2 then
                                     op_done <= '1';
+                                    
                                 end if;
 
                             when others => null;
@@ -379,6 +421,7 @@ begin
                     when "11" =>
                         if n_cicle = 0 then
                             n_cicle <= 1;
+                            
                         elsif n_cicle = 1 then
                             op_done <= '1';             --QUA SE VOGLIO AGGIUNGERE ANCHE METTERE TUTTE LE CELLE A ZERO DEVO AGGIUNGERE IL PROSEGUIMENTO
                         end if;
