@@ -47,7 +47,7 @@ begin
                     mem_data_reg, pos_in, op10_i, task_id, task_priority)
         variable priority_v : unsigned(1 downto 0);
         variable new_task_v : std_logic_vector(7 downto 0);
-    begin                                                         -inizializzo il tutto
+    begin                                                         --inizializzo il tutto
         priority_v := (others => '0');
         new_task_v := (others => '0');
         o_done     <= '0';
@@ -103,22 +103,7 @@ begin
 
                         end if;
 
-                    -- OP=01
-                    -- Ciclo 0        : leggi mem[0]
-                    -- Ciclo 1        : task_count valido; leggi mem[1] se count>0
-                    -- Ciclo 2        : mem[1] valido -> salva out_task_id
-                    --                  leggi mem[2] se task_count>=2
-                    -- Ciclo 2k (k≥2) : leggi mem[idx]   (idx=k)
-                    -- Ciclo 2k+1     : scrivi mem[idx-1] con mem_data_reg
-                    -- Ciclo 2*tc+1   : scrivi mem[tc-1] con mem_data_reg (ultimo shift)
-                    --   [solo se task_count>=2; se task_count=1 questo ciclo non esiste]
-                    -- Ciclo finale   : scrivi mem[0] = task_count-1
-                    --
-                    -- NOTA: i cicli shift sono alternati lettura/scrittura come OP=00.
-                    --   idx parte da 2 e avanza di 1 ad ogni coppia di cicli.
-                    --   La coppia k-esima (k da 1 a task_count-1):
-                    --     ciclo pari  legge  mem[idx]   con idx=k+1
-                    --     ciclo disp  scrive mem[idx-1] con mem_data_reg (=mem[idx] del ciclo prec)
+              
                     when "01" =>
                         if n_cicle = 0 then    --se sono al primo ciclo 
                             o_mem_en   <= '1';   -- abilito lettura
@@ -144,18 +129,8 @@ begin
                             o_mem_addr <= std_logic_vector(to_unsigned(idx - 1, 16));  --leggo quello che c'è all'indice precedente
                             o_mem_data <= mem_data_reg;                              --salvo quello che ho letto al ciclo precedente , cioè indirizzo idx
                         end if;
-                        -- la scrittura del contatore avviene nel ciclo "finale" gestito
-                        -- dal register che emette direttamente tramite segnali dedicati:
-                        -- vedere commento nel register per il ciclo di chiusura
 
-                    -- OP=10 fase 0: scansione
-                    -- OP=10 fase 1: shift destra (cicli alternati lettura/scrittura)
-                    --   n_cicle=0  primo ciclo: emetti solo lettura mem[idx], nessuna lettura i_mem_data
-                    --   n_cicle=1  i_mem_data valido -> salva mem_data_reg; emetti scrittura mem[idx+1]
-                    --   n_cicle=2  emetti lettura mem[idx-1]
-                    --   n_cicle=3  i_mem_data valido -> salva mem_data_reg; emetti scrittura mem[idx]
-                    --   ...
-                    -- OP=10 fase 2: scrivi task in mem[pos_in], poi aggiorna mem[0]
+                    
                     when "10" =>
                         case op10_i is
                             when 0 =>
@@ -172,9 +147,6 @@ begin
                                 end if;
 
                             when 1 =>
-                                -- n_cicle=0: emetti prima lettura, i_mem_data non ancora valido
-                                -- n_cicle=1,3,5,...: scrivi mem[idx+1] con mem_data_reg
-                                -- n_cicle=2,4,6,...: leggi mem[idx] (idx già decrementato)
                                 if n_cicle = 0 then --primo ciclo abilito lettura e leggo
                                     o_mem_en   <= '1';
                                     o_mem_addr <= std_logic_vector(to_unsigned(idx, 16));
@@ -317,84 +289,7 @@ begin
                             end if;
                         end if;
 
-                    -- OP=01
-                    -- Struttura cicli shift (cicli alternati):
-                    --   Ciclo 2 : salva mem[1] in out_task_id e mem_data_reg
-                    --             il delta ha già emesso lettura mem[2]
-                    --   Ciclo 3 (dispari): i_mem_data=mem[2] -> scrivi mem[1]=mem_data_reg(mem[1])
-                    --             salva i_mem_data in mem_data_reg
-                    --             emetti lettura mem[3] (nel delta al ciclo 4 pari)
-                    --   Ciclo 4 (pari): i_mem_data=mem[3] -> il delta emette lettura mem[3]
-                    --             ma aspetta: al ciclo pari il delta emette la LETTURA,
-                    --             quindi al ciclo 4 leggiamo mem[3], al ciclo 5 scriviamo mem[2]
-                    --
-                    -- SCHEMA CORRETTO per tc task (tc>=2):
-                    --   n=2: salva mem[1]; delta legge mem[2]
-                    --   n=3: salva mem[2] in mem_data_reg; delta scrive mem[1] con vecchio mem_data_reg(=mem[1])?
-                    --
-                    -- RISCRITTURA COMPLETA con schema pari=leggi / dispari=scrivi:
-                    --   n=2 (pari):  delta legge mem[2]; register salva mem[1]->mem_data_reg, salva out_task_id
-                    --   n=3 (disp):  delta scrive mem[1] con mem_data_reg(=mem[1])... SBAGLIATO
-                    --                vogliamo scrivere mem[1]=mem[2]
-                    --
-                    -- Il problema è che al ciclo 2 salviamo mem[1] in mem_data_reg
-                    -- ma vogliamo copiare mem[2]->mem[1], mem[3]->mem[2] ecc.
-                    -- Quindi al ciclo dispari dobbiamo usare i_mem_data (appena letto),
-                    -- non mem_data_reg (che contiene il dato del ciclo precedente).
-                    --
-                    -- SCHEMA FINALE corretto:
-                    --   n=2 (pari):  delta legge mem[2]; register salva out_task_id da i_mem_data(=mem[1])
-                    --   n=3 (disp):  i_mem_data=mem[2]; delta scrive mem[1]=i_mem_data; delta legge mem[3]
-                    --                register salva mem_data_reg=i_mem_data (per eventuale uso futuro)
-                    --   n=4 (pari):  i_mem_data=mem[3] -> delta scrive mem[2]=i_mem_data; delta legge mem[4]
-                    --   ...
-                    --
-                    -- CONCLUSIONE: per OP=01 ogni ciclo >= 3 fa contemporaneamente
-                    --   scrittura di mem[n_cicle-2] con i_mem_data del ciclo corrente
-                    --   lettura di mem[n_cicle] per il ciclo successivo
-                    -- Non servono cicli alternati: UN ciclo = una lettura + una scrittura
-                    -- (indirizzi diversi, una porta read e una write -> OK per memoria sincrona
-                    --  con porte separate o per architetture che supportano read+write simultanei)
-                    --
-                    -- SE la memoria ha UNA SOLA PORTA (no simultaneous read+write):
-                    --   usare schema alternato: ciclo pari=leggi, ciclo dispari=scrivi
-                    --   con mem_data_reg come buffer.
-                    --
-                    -- Implementazione con schema alternato (una porta):
-                    --   n=2: i_mem_data=mem[1]; salva out_task_id; delta legge mem[2]
-                    --   n=3: i_mem_data=mem[2]; salva in mem_data_reg; (nessuna emit, o emetti scrittura?)
-                    --        -> al ciclo 3 abbiamo mem[2] in i_mem_data.
-                    --           vogliamo scrivere mem[1]=mem[2].
-                    --           quindi al ciclo 3 (dispari) scrivi mem[1] con i_mem_data.
-                    --           MA il delta al ciclo dispari usa mem_data_reg, non i_mem_data!
-                    --           Soluzione: il register aggiorna mem_data_reg <- i_mem_data
-                    --           PRIMA che il delta lo usi... impossibile nello stesso ciclo
-                    --           (i segnali VHDL si aggiornano a fine ciclo).
-                    --
-                    -- SOLUZIONE DEFINITIVA: usare schema:
-                    --   n=2 (pari):  leggi mem[2]; salva out_task_id da i_mem_data(=mem[1])
-                    --                mem_data_reg <- i_mem_data (=mem[1], non serve per shift)
-                    --   n=3 (disp):  i_mem_data=mem[2]; scrivi mem[1] con i_mem_data direttamente
-                    --                nel delta (non tramite mem_data_reg!); salva mem_data_reg=i_mem_data
-                    --   n=4 (pari):  leggi mem[3]
-                    --   n=5 (disp):  scrivi mem[2] con i_mem_data(=mem[3]) ... no, i_mem_data al ciclo 5
-                    --                è già mem[3]? No: al ciclo 4 (pari) ho emesso lettura mem[3],
-                    --                quindi al ciclo 5 i_mem_data = mem[3]. Corretto.
-                    --
-                    -- SCHEMA DEFINITIVO OP=01 (una porta, cicli alternati):
-                    --   ciclo pari  >= 2: emetti lettura mem[ciclo/2 + 1]  (o meg: mem[idx])
-                    --   ciclo dispari >= 3: scrivi mem[(ciclo-1)/2] con i_mem_data corrente
-                    --   idx usato per tracciare posizione corrente
-                    --
-                    -- Semplificando con n_cicle e idx:
-                    --   n=2, idx=2: leggi mem[2]
-                    --   n=3, idx=2: scrivi mem[1] con i_mem_data; idx->3; n->4
-                    --   n=4, idx=3: leggi mem[3]
-                    --   n=5, idx=3: scrivi mem[2] con i_mem_data; idx->4; n->6
-                    --   ...
-                    --   n=2*tc-2, idx=tc: leggi mem[tc]
-                    --   n=2*tc-1, idx=tc: scrivi mem[tc-1] con i_mem_data; fine shift
-                    --   n=2*tc:           scrivi mem[0] = task_count-1
+                   
                     when "01" =>
                         if n_cicle = 0 then
                             n_cicle <= 1;
@@ -431,11 +326,10 @@ begin
                             -- nessuna azione nel register tranne avanzare
                             n_cicle <= n_cicle + 1;
                         elsif n_cicle = 2 * task_count then
-                            -- scrivi contatore (emesso nel delta)
+                            -- scrivi contatore
                             op_done <= '1';
                         end if;
 
-                    -- OP=10
                     when "10" =>
                         case op10_i is
                             when 0 =>
@@ -471,19 +365,10 @@ begin
                                 end if;
 
                             when 1 =>
-                                -- n=0: emetti lettura mem[idx]; i_mem_data non valido
-                                -- n=1: i_mem_data=mem[idx] valido; salva mem_data_reg;
-                                --      il delta emette scrittura mem[idx+1]
-                                --      se idx>pos_in: decrementa idx, n->2
-                                --      se idx=pos_in: shift done, vai a fase 2
-                                -- n=2: emetti lettura mem[idx] (idx decrementato)
-                                -- n=3: i_mem_data=mem[idx] valido; salva; scrivi mem[idx+1]
-                                -- ...
+                
                                 if n_cicle = 0 then
-                                    -- prima lettura: solo emetti, non leggere i_mem_data
                                     n_cicle <= 1;
                                 elsif n_cicle mod 2 = 1 then
-                                    -- ciclo dispari: i_mem_data valido; salva; scrivi emessa nel delta
                                     mem_data_reg <= i_mem_data;
                                     if idx = pos_in then
                                         op10_i  <= 2;
@@ -493,7 +378,6 @@ begin
                                         n_cicle <= n_cicle + 1;
                                     end if;
                                 else
-                                    -- ciclo pari >= 2: lettura emessa nel delta; avanza
                                     n_cicle <= n_cicle + 1;
                                 end if;
 
@@ -507,7 +391,7 @@ begin
                             when others => null;
                         end case;
 
-                    -- OP=11
+                  
                     when "11" =>
                         if n_cicle = 0 then
                             n_cicle <= 1;
