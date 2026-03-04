@@ -74,11 +74,7 @@ begin
             when S_BUSY =>                   --se sono in s_busy (stato operativo) faccio cose
                 case op is
 
-                    -- OP=00
-                    -- Ciclo 0        : leggi mem[0]
-                    -- Ciclo 1        : task_count valido; leggi mem[1] se count>0
-                    -- Ciclo 2k (k≥1) : leggi mem[idx]
-                    -- Ciclo 2k+1     : scrivi mem[idx] con priorità+1 (saturata a 3)
+
                     when "00" =>
                         if n_cicle = 0 then    --se sono al primo ciclo . Per aggiornamento in un altro pezzo del codice (x non scrivere "come in C") 
                             o_mem_en   <= '1';   -- abilito lettura
@@ -243,14 +239,12 @@ begin
             current_state <= next_state;
             op_done       <= '0';
 
-            -- Avanzamento S_RST
             if current_state = S_RST then
                 if n_cicle = 0 then
                     n_cicle <= 1;
                 end if;
             end if;
 
-            -- Campiona ingressi all'avvio
             if current_state = S_IDLE and i_start = '1' then
                 op            <= i_op;
                 task_id       <= i_task_id;
@@ -265,7 +259,6 @@ begin
             if current_state = S_BUSY then
                 case op is
 
-                    -- OP=00
                     when "00" =>
                         if n_cicle = 0 then
                             n_cicle <= 1;
