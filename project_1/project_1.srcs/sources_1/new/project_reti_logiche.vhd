@@ -1,0 +1,257 @@
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+use IEEE.NUMERIC_STD.ALL;
+
+entity project_reti_logiche is
+    port (
+        i_clk           : in std_logic;
+        i_rst           : in std_logic;
+        i_start         : in std_logic;
+        i_task_id       : in std_logic_vector(5 downto 0);
+        i_task_priority : in std_logic_vector(1 downto 0);
+        i_op            : in std_logic_vector(1 downto 0);
+        o_done          : out std_logic;
+        o_task_id       : out std_logic_vector(5 downto 0);
+        o_mem_addr      : out std_logic_vector(15 downto 0);
+        i_mem_data      : in std_logic_vector(7 downto 0);
+        o_mem_data      : out std_logic_vector(7 downto 0);
+        o_mem_we        : out std_logic;
+        o_mem_en        : out std_logic
+    );
+end project_reti_logiche;
+
+architecture Behavioral of project_reti_logiche is
+    constant MAX_TASKS : integer := 63;
+
+    type state_type is (S_RST, S_IDLE, S_BUSY, S_DONE);
+    type busy_phase_type is (BP_APPLY, BP_WRITE_COUNT, BP_WRITE_TASKS);
+    type task_array_t is array (1 to MAX_TASKS) of std_logic_vector(7 downto 0);
+
+    signal next_state, current_state : state_type;
+
+    signal op            : std_logic_vector(1 downto 0) := (others => '0');
+    signal task_id       : std_logic_vector(5 downto 0) := (others => '0');
+    signal task_priority : std_logic_vector(1 downto 0) := (others => '0');
+    signal out_task_id   : std_logic_vector(5 downto 0) := (others => '0');
+
+    signal task_list     : task_array_t := (others => (others => '0'));
+    signal task_count    : integer range 0 to MAX_TASKS := 0;
+    signal write_index   : integer range 0 to MAX_TASKS := 0;
+    signal busy_phase    : busy_phase_type := BP_APPLY;
+
+    signal rst_done      : std_logic := '0';
+    signal op_done       : std_logic := '0';
+begin
+    o_task_id <= out_task_id;
+
+    delta : process(current_state)
+    begin
+        o_done <= '0';
+        case current_state is
+            when S_RST =>
+                o_done <= '1';
+            when S_DONE =>
+                o_done <= '1';
+            when others =>
+                null;
+        end case;
+    end process;
+
+    lambda : process(current_state, i_start, rst_done, op_done)
+    begin
+        next_state <= current_state;
+        case current_state is
+            when S_RST =>
+                if rst_done = '1' then
+                    next_state <= S_IDLE;
+                end if;
+            when S_IDLE =>
+                if i_start = '1' then
+                    next_state <= S_BUSY;
+                end if;
+            when S_BUSY =>
+                if op_done = '1' then
+                    next_state <= S_DONE;
+                end if;
+            when S_DONE =>
+                if i_start = '0' then
+                    next_state <= S_IDLE;
+                end if;
+            when others =>
+                next_state <= S_IDLE;
+        end case;
+    end process;
+
+    mem_control : process(current_state, busy_phase, task_count, write_index, task_list)
+    begin
+        o_mem_en   <= '0';
+        o_mem_we   <= '0';
+        o_mem_addr <= (others => '0');
+        o_mem_data <= (others => '0');
+
+        if current_state = S_RST then
+            o_mem_en   <= '1';
+            o_mem_we   <= '1';
+            o_mem_addr <= (others => '0');
+            o_mem_data <= (others => '0');
+        elsif current_state = S_BUSY then
+            case busy_phase is
+                when BP_WRITE_COUNT =>
+                    o_mem_en   <= '1';
+                    o_mem_we   <= '1';
+                    o_mem_addr <= (others => '0');
+                    o_mem_data <= std_logic_vector(to_unsigned(task_count, 8));
+                when BP_WRITE_TASKS =>
+                    o_mem_en   <= '1';
+                    o_mem_we   <= '1';
+                    o_mem_addr <= std_logic_vector(to_unsigned(write_index, 16));
+                    o_mem_data <= task_list(write_index);
+                when others =>
+                    null;
+            end case;
+        end if;
+    end process;
+
+    state_register : process(i_clk, i_rst)
+    begin
+        if i_rst = '1' then
+            current_state <= S_RST;
+        elsif rising_edge(i_clk) then
+            current_state <= next_state;
+        end if;
+    end process;
+
+    datapath_register : process(i_clk, i_rst)
+        variable v_list       : task_array_t;
+        variable v_count      : integer range 0 to MAX_TASKS;
+        variable v_insert_pos : integer range 1 to MAX_TASKS;
+        variable v_new_task   : std_logic_vector(7 downto 0);
+    begin
+        if i_rst = '1' then
+            op            <= (others => '0');
+            task_id       <= (others => '0');
+            task_priority <= (others => '0');
+            out_task_id   <= (others => '0');
+            task_list     <= (others => (others => '0'));
+            task_count    <= 0;
+            write_index   <= 0;
+            busy_phase    <= BP_APPLY;
+            rst_done      <= '0';
+            op_done       <= '0';
+        elsif rising_edge(i_clk) then
+            op_done <= '0';
+
+            if current_state = S_RST then
+                task_list   <= (others => (others => '0'));
+                task_count  <= 0;
+                write_index <= 0;
+                busy_phase  <= BP_APPLY;
+                out_task_id <= (others => '0');
+                rst_done    <= '1';
+            else
+                rst_done <= '0';
+            end if;
+
+            if current_state = S_IDLE and i_start = '1' then
+                op            <= i_op;
+                task_id       <= i_task_id;
+                task_priority <= i_task_priority;
+                out_task_id   <= (others => '0');
+                write_index   <= 0;
+                busy_phase    <= BP_APPLY;
+            end if;
+
+            if current_state = S_BUSY then
+                case busy_phase is
+                    when BP_APPLY =>
+                        v_list  := task_list;
+                        v_count := task_count;
+
+                        case op is
+                            when "00" =>
+                                for i in 1 to MAX_TASKS loop
+                                    if i <= v_count then
+                                        if v_list(i)(1 downto 0) /= "11" then
+                                            v_list(i)(1 downto 0) :=
+                                                std_logic_vector(unsigned(v_list(i)(1 downto 0)) + 1);
+                                        end if;
+                                    end if;
+                                end loop;
+
+                            when "01" =>
+                                if v_count = 0 then
+                                    out_task_id <= (others => '0');
+                                else
+                                    out_task_id <= v_list(1)(7 downto 2);
+                                    for i in 1 to MAX_TASKS - 1 loop
+                                        if i <= v_count - 1 then
+                                            v_list(i) := v_list(i + 1);
+                                        end if;
+                                    end loop;
+                                    v_list(v_count) := (others => '0');
+                                    v_count := v_count - 1;
+                                end if;
+
+                            when "10" =>
+                                if task_id /= "000000" then
+                                    if v_count < MAX_TASKS then
+                                        v_new_task := task_id & task_priority;
+                                        v_insert_pos := v_count + 1;
+
+                                        for i in 1 to MAX_TASKS loop
+                                            if i <= v_count then
+                                                if unsigned(v_list(i)(1 downto 0)) > unsigned(task_priority) then
+                                                    v_insert_pos := i;
+                                                    exit;
+                                                end if;
+                                            end if;
+                                        end loop;
+
+                                        for i in MAX_TASKS downto 2 loop
+                                            if (i > v_insert_pos) and (i <= v_count + 1) then
+                                                v_list(i) := v_list(i - 1);
+                                            end if;
+                                        end loop;
+
+                                        v_list(v_insert_pos) := v_new_task;
+                                        v_count := v_count + 1;
+                                    end if;
+                                end if;
+
+                            when "11" =>
+                                v_list  := (others => (others => '0'));
+                                v_count := 0;
+
+                            when others =>
+                                null;
+                        end case;
+
+                        task_list   <= v_list;
+                        task_count  <= v_count;
+                        write_index <= 0;
+                        busy_phase  <= BP_WRITE_COUNT;
+
+                    when BP_WRITE_COUNT =>
+                        if task_count = 0 then
+                            op_done     <= '1';
+                            write_index <= 0;
+                            busy_phase  <= BP_APPLY;
+                        else
+                            write_index <= 1;
+                            busy_phase  <= BP_WRITE_TASKS;
+                        end if;
+
+                    when BP_WRITE_TASKS =>
+                        if write_index >= task_count then
+                            op_done     <= '1';
+                            write_index <= 0;
+                            busy_phase  <= BP_APPLY;
+                        else
+                            write_index <= write_index + 1;
+                        end if;
+                end case;
+            end if;
+        end if;
+    end process;
+
+end Behavioral;
