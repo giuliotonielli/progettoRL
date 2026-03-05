@@ -60,15 +60,12 @@ begin
 
            
             when S_RST =>             --se sono nel primo stato
-                --if n_cicle = 0 then   --se sono al primo ciclo
                     o_done     <= '1';
                     o_mem_en   <= '1';       --abilito lettura e scrittura
                     o_mem_we   <= '1';
                     o_mem_addr <= (others => '0');   --indirizzo 0
                     o_mem_data <= (others => '0');   -- dati 0
-                else
-                    o_done <= '1';              --se non sono al primo ciclo metto done a 1(ho fatto)
-                end if;
+                
 
             when S_IDLE => null;             --se sono in s_idle non faccio niente
 
@@ -212,7 +209,7 @@ begin
                 end if;
                     
             when S_BUSY =>
-                if op_done = '1' then
+                if op_done <= '1' then
                     next_state <= S_DONE;
                 end if;
                     
@@ -289,7 +286,7 @@ begin
                 
                         elsif n_cicle = 4 then
                             if idx = task_count then
-                                op_done = '1' ;
+                                op_done <= '1' ;
                             else 
                                 idx     <= idx + 1;          --aggiornamento idx
                                 n_cicle <= 2;      --aggiornamento n_cicle
@@ -340,7 +337,7 @@ begin
                             n_cicle <= 11;
 
                         elsif n_cicle = 11 then
-                            op_done = '1';
+                            op_done <= '1';
                                     
                         end if;
                        
