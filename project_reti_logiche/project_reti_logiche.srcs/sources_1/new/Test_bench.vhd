@@ -44,10 +44,10 @@ architecture project_tb_arch of project_tb is
         (task_id => "000000", task_priority => "00", op => "01"), -- Post memory: [00000011,00000101,00001001,00001110]
         (task_id => "000000", task_priority => "00", op => "00"), -- Post memory: [00000011,00000110,00001010,00001111]
         (task_id => "000000", task_priority => "00", op => "00")  -- Post memory: [00000011,00000111,00001011,00001111]
-        (task_id => "000000", task_priority => "00", op => "00")  -- Post memory: [00000011,00000111,00001011,00001111] Priorita già a 3 (di tutti)
-        (task_id => "000000", task_priority => "00", op => "11")  -- Post memory: [00000000]  Svuota lista
-        (task_id => "000000", task_priority => "00", op => "01")  -- Post memory: [00000000]  Rimuovi da lista vuota 
-        (task_id => "000000", task_priority => "00", op => "00")  -- Post memory: [00000000]  Abbasso prio da lista vuota
+        (task_id => "000100", task_priority => "00", op => "00")  -- Post memory: [00000011,00000111,00001011,00001111] Priorita già a 3 (di tutti)
+        (task_id => "000101", task_priority => "00", op => "11")  -- Post memory: [00000000]  Svuota lista
+        (task_id => "000110", task_priority => "00", op => "01")  -- Post memory: [00000000]  Rimuovi da lista vuota 
+        (task_id => "000111", task_priority => "00", op => "00")  -- Post memory: [00000000]  Abbasso prio da lista vuota
     );
 
     type scenario_single_result_type is array (0 to 32) of std_logic_vector(7 downto 0);
