@@ -355,6 +355,8 @@ begin
                                         pos_in  <= 1;                -- se non ho task la posizione in cui aggiungo è la 1
                                         op10_i  <= 2;
                                         n_cicle <= 0;
+                                    elsif to_integer(unsigned(i_mem_data)) >= 63 then
+                                        op_done <= '1';
                                     else
                                         idx     <= 1;
                                         n_cicle <= 2;
