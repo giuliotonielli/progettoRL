@@ -161,7 +161,7 @@ begin
                 busy_phase    <= BP_APPLY;
             end if;
 
-            if current_state = S_BUSY then
+            if current_state = S_BUSY and op_done = '0' then
                 case busy_phase is
                     when BP_APPLY =>
                         v_list  := task_list;
