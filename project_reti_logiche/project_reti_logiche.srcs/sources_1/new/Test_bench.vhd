@@ -30,7 +30,7 @@ architecture project_tb_arch of project_tb is
         op : std_logic_vector(1 downto 0);
     end record scenario_config_type_t;
 
-    constant SCENARIO_SIZE : integer := 13;  --SPAZIO CHE MI DICE QUANTI CASI HO SE VOGLIO AGGIUNGERNE AUMENTO Cosa fa: indica quanti step/operazioni il testbench eseguirà.
+    constant SCENARIO_SIZE : integer := 14;  --SPAZIO CHE MI DICE QUANTI CASI HO SE VOGLIO AGGIUNGERNE AUMENTO Cosa fa: indica quanti step/operazioni il testbench eseguirà.
                                             --Perché serve: il ciclo for i in 0 to SCENARIO_SIZE-1 loop scorre tutti i casi, quindi se aggiungi nuovi casi devi aumentare questa costante.
     type scenario_config_type is array (0 to SCENARIO_SIZE-1) of scenario_config_type_t;
 
@@ -48,13 +48,14 @@ architecture project_tb_arch of project_tb is
         (task_id => "000101", task_priority => "00", op => "11")  -- Post memory: [00000000]  Svuota lista
         (task_id => "000110", task_priority => "00", op => "01")  -- Post memory: [00000000]  Rimuovi da lista vuota 
         (task_id => "000111", task_priority => "00", op => "00")  -- Post memory: [00000000]  Abbasso prio da lista vuota
+        (task_id => "001000", task_priority => "00", op => "11")  -- Post memory: [00000000]  Svuoto lista su lista già vuota
     );
 
     type scenario_single_result_type is array (0 to 32) of std_logic_vector(7 downto 0);
     type scenario_result_type is array (0 to 100) of scenario_single_result_type;
     type int_array_t is array (0 to SCENARIO_SIZE - 1) of integer;
     constant CHECK_SIZE_ARRAY : int_array_t := (  --DEVO AGGIORNARE SE VOGLIO AGGIUNGERE CASI DI TEST Cosa fa: indica quante celle di RAM controllare in ciascun step.
-        2,1,2,3,4,5,4,4,4,4,1,1,1
+        2,1,2,3,4,5,4,4,4,4,1,1,1,1
     );
     
     signal scenario_result : scenario_result_type := ( --DEVO AGGIORNARE SE VOGLIO AGGIUNGERE CASI Cosa fa: indica come deve apparire la RAM dopo ogni step.
@@ -68,6 +69,7 @@ architecture project_tb_arch of project_tb is
         ( "00000011", "00000110", "00001010", "00001111", others => "00000000"),
         ( "00000011", "00000111", "00001011", "00001111", others => "00000000"),
         ( "00000011", "00000111", "00001011", "00001111", others => "00000000"),
+        ( "00000000", others => "00000000"),
         ( "00000000", others => "00000000"),
         ( "00000000", others => "00000000"),
         ( "00000000", others => "00000000"),
