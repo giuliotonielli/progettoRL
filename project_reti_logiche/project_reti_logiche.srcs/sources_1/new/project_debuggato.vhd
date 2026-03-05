@@ -87,7 +87,7 @@ begin
                             priority_v := unsigned(mem_data_reg(1 downto 0));       --altrimenti da ciclo 3 (ogni volta che è dispari) . metto al posto di variabile priority quella della cella
                             if priority_v < 3 then priority_v := priority_v + 1;     --se è minore di 3 aggiungo 1 alla variabile (decremento priorita) SEGNALO POSSIBILE CASO TEST PRIORITY>3
                                end if;
-                            new_task_v <= mem_data_reg(7 downto 2) & std_logic_vector(priority_v);  --scrivo la variabile con il vecchio ID e la nuova priority
+                            new_task_v := mem_data_reg(7 downto 2) & std_logic_vector(priority_v);  --scrivo la variabile con il vecchio ID e la nuova priority
                             o_mem_en   <= '1';                                                       --abilito lettura scrittura prendo indirizzo e vado a riscrivere la cella
                             o_mem_we   <= '1';
                             o_mem_addr <= std_logic_vector(to_unsigned(idx, 16));           --prendo indirizzo 
