@@ -46,8 +46,6 @@ begin
     op_complete <= op_complete_reg;
 
 
-
-
 delta : process(current_state)
     
     begin
