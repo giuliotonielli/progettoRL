@@ -229,30 +229,76 @@ begin
                               n_ciclo <= 6;
                           end if;
 
-                    elsif n_ciclo = 6 then
-                        
+                    elsif n_ciclo = 6 then 
+                          n_ciclo <= 7;
+
+                    elsif n_ciclo = 7 then
+                          if idx = task_count - 1 then
+                              n_ciclo <= 8;
+                          else 
+                              idx     <= idx + 1;
+                              n_ciclo <= 6 ; 
+                          end if;
+
+                     elsif n_ciclo = 8 then
+                              op_complete_reg <= 1;
 
 
-                       
-                
-                                
+                     elsif n_ciclo = 10 then 
+                           n_ciclo <= 11;
 
-                
-
-  
-
-
-
-
-
-
-
-
-    end process;
-
+                    elsif n_ciclo = 11 then
+                        if to_integer(unsigned(i_mem_data(1 downto 0) ) ) > to_integer(unsigned(task_priority)) then
+                            pos_in   <= idx;
+                            idx      <= task_count;
+                            n_ciclo  <= 12;
+                        elsif idx = task_count then 
+                            pos_in  <= task_count + 1;
+                            n_ciclo <= 14;
+                        else 
+                            idx      <= idx + 1 ;
+                            n_ciclo  <= 10;
+                        end if;
 
 
-    
-              
+                    elsif n_ciclo = 12 then
+                          n_ciclo <= 13 ;
+
+
+                    elsif n_ciclo = 13 then
+                          if idx = pos_in then 
+                              n_ciclo <= 14 ;
+                          else 
+                              idx     <= idx - 1 ;
+                              n_ciclo <= 12;
+                          end if;
+
+
+                    elsif n_ciclo = 14 then
+                          n_ciclo <= 15 ;
+
+                    elsif n_ciclo = 15 then
+                          op_complete_reg <= 1;
+
+
+
+                    elsif n_ciclo = 20 then
+                          op_complete_reg <= 1;
+
+                    end if;
+
+                end if;  --FINITO BUSY 
+
+
+                if current_state = S_DONE and i_start = '0' then
+                    op_complete_reg <= 0;
+                    n_ciclo         <= 0;
+                end if ;
+
+
+            end if ;
+
+
+        end process;
 
 end Behavioral;
