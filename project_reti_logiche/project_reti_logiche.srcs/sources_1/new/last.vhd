@@ -42,7 +42,7 @@ begin
     o_task_id <= out_task_id;
 
     --op_complete <= '1' when current_state = S_BUSY else '0';
-    op_comple <= op_complete_reg ;
+    op_complete <= op_complete_reg ;
 
     delta : process(current_state)
     begin
@@ -131,18 +131,105 @@ begin
 
     
           
-    memory_gestor : process(i_clk)
-    begin
+    memory_gestor : process(current_state , task_priority , task_id , i_mem_data , task_count , pos_in , n_ciclo , idx)
+                
+    begin 
+
+        o_mem_en   <= '0' ;
+        o_mem_we   <= '0' ;
+        o_mem_addr <= ( others => '0' );
+        o_mem_data <= ( others => '0' );
+
+        case current_state is 
+
+            when S_RST =>
+                 o_mem_en  <= '1';
+                 o_mem_we  <= '1';
+                 o_mem_addr  <= ( others => '0' );
+                 o_mem_data  <= ( others => '0' );
+
+            when S_BUSY =>
+
+                if n_ciclo = 0 then
+                    o_mem_en <= '1';
+                    o_mem_addr <= ( others => '0' );
+
+                elsif n_ciclo = 2 then
+                    o_mem_en <= '1';
+                    o_mem_addr <= std_logic_vector(to_unsigned(idx,16) );
+
+                elsif n_ciclo = 3 then
+                    o_mem_en <= '1';
+                    o_mem_we <= '1';
+                    o_mem_addr <= std_logic_vector(to_unsigned(idx,16) );
+
+                    if unsigned(i_mem_data(1 downto 0) ) < 3 then
+                        o_mem_data <= i_mem_data(7 downto 2)  & std_logic_vector(unsigned(i_mem_data(1 downto 0) ) + 1 );
+                    else 
+                        o_mem_data <= i_mem_data;
+                    end if ;
+
+                 elsif n_ciclo = 4 then
+                     o_mem_en <= '1';
+                     o_mem_addr <= std_logic_vector(to_unsigned(1 , 16 ) ) ;
+
+                 elsif n_ciclo = 6 then
+                     o_mem_en  <= '1';
+                     o_mem_addr <= std_logic_vector(to_unsigned(idx + 1 , 16 ) ) ;
+
+                 elsif n_ciclo = 7 then
+                     o_mem_en <= '1';
+                     o_mem_we <= '1';
+                     o_mem_addr <= std_logic_vector(to_unsigned(idx , 16) ) ;
+                     o_mem_data <= i_mem_data;
+
+                 elsif n_ciclo = 8 then
+                     o_mem_en <= '1';
+                     o_mem_we <= '1';
+                     o_mem_addr <= ( others => '0' );
+                     o_mem_data <= std_logic_vector(to_unsigned(task_count - 1 , 8 ) );
 
 
+                 elsif n_ciclo = 10 then
+                     o_mem_en <= '1' ;
+                     o_mem_addr <= std_logic_vector(to_unsigned(idx , 16 ) );
+
+                 elsif n_ciclo = 12 then
+                     o_mem_en <= '1';
+                     o_mem_addr <= std_logic_vector(to_unsigned(idx , 16 ) );
+
+                 elsif n_ciclo = 13 then 
+                     o_mem_en <= '1';
+                     o_mem_we <= '1';
+                     o_mem_addr <= std_logic_vector(to_unsigned(idx + 1 , 16));
+                     o_mem_data <= i_mem_data;
+
+                 elsif n_ciclo = 14 then
+                     o_mem_en <= '1';
+                     o_mem_we <= '1';
+                     o_mem_addr <= std_logic_vector(to_unsigned(pos_in , 16) );
+                     o_mem_data <= task_id & task_priority;
+
+                  elsif n_ciclo = 15 then
+                     o_mem_en <= '1';
+                     o_mem_we <= '1';
+                     o_mem_addr <= ( others => '0' );
+                     o_mem_data <= std_logic_vector(to_unsigned(task_count + 1 , 8 ) );
 
 
+                  elsif n_ciclo = 20 then
+                      o_mem_en <= '1';
+                      o_mem_we <= '1';
+                      o_mem_addr <= ( others => '0' );
+                      o_mem_data <= ( others => '0' );
+                  else 
+                      null;
+                  end if;
 
-
-
-
-
-    end process;
+            when others => null;
+        end case;
+                
+   end process;
 
 
 
