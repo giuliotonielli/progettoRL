@@ -284,6 +284,10 @@ lambda : process(current_state, i_start, op_complete)
 
                         
                         when "10" =>
+                            if to_integer(unsigned(i_mem_data)) = 63 then
+                                 op_complete_reg <= '1';
+                                 n_ciclo <= 30;
+
                             if to_integer(unsigned(i_mem_data)) = 0 then
                                 pos_in  <= 1;
                                 n_ciclo <= 14;
