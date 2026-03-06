@@ -31,10 +31,18 @@ architecture Behavioral of project_reti_logiche_fsm_min is
     signal out_task_id  : std_logic_vector(5 downto 0) := (others => '0');
 
     signal op_complete : std_logic;
+    signal op_complete_reg : std_logic := '0' ;
+
+    signal n_ciclo     : integer range 0 to 31 := 0;
+    signal task_count  : integer range 0 to 63 := 0;
+    signal idx         : integer range 0 to 63 := 0;
+    signal pos_in      : integer range 1 to 63 := 1;
+
 begin
     o_task_id <= out_task_id;
 
-    op_complete <= '1' when current_state = S_BUSY else '0';
+    --op_complete <= '1' when current_state = S_BUSY else '0';
+    op_comple <= op_complete_reg ;
 
     delta : process(current_state)
     begin
@@ -100,7 +108,7 @@ begin
             op            <= (others => '0');
             task_id       <= (others => '0');
             task_priority <= (others => '0');
-            out_task_id   <= (others => '0');
+            --out_task_id   <= (others => '0'); gestisco nel datapath
         elsif rising_edge(i_clk) then
             current_state <= next_state;
 
@@ -110,14 +118,14 @@ begin
                 task_priority<= i_task_priority;
             end if;
 
-            if current_state = S_BUSY and op_complete = '1' then
-                case op is
-                    when "01" =>
-                        out_task_id<= task_id;
-                    when others =>
-                        out_task_id<= out_task_id;
-                end case;
-            end if;
+            --if current_state = S_BUSY and op_complete = '1' then gestisco nel datapath
+                --case op is
+                    --when "01" =>
+                        --out_task_id<= task_id;
+                    --when others =>
+                        --out_task_id<= out_task_id;
+                --end case;
+            --end if;
         end if;
     end process;
 
@@ -138,8 +146,100 @@ begin
 
 
 
-    datapath_gestor : process()
+    datapath_gestor : process(i_clk , i_rst)
+                
     begin
+        if i_rst = '1' then
+            n_ciclo            <= 0;
+            task_count         <= 0;
+            idx                <= 0;
+            pos_in             <= 1;
+            out_task_id        <= ( others => '0' );
+            op_complete_reg    <='0';
+
+        elsif rising_edge(i_clk) then
+
+            if current_state = S_IDLE and i_start = '1' then
+                step               <= 0;
+                op_complete_reg    <= '0' ;
+                out_task_id        <= ( others => '0' );
+            end if;
+
+            if current_state = S_BUSY then
+
+                if n_ciclo = 0 then
+                    n_cilo <= 1;
+
+                elsif n_ciclo = 1 then
+                    case op is
+
+                        when "00" => 
+                            if task_count = 0 then
+                                op_complete_reg <= 1;
+                            else 
+                                idx <= 1;
+                                n_ciclo <= 2;
+                            end if;
+
+                        when "01" =>
+                            if task_count = 0 the 
+                                out_task_id <= ( others => '0' );
+                                op_complete_reg <= 1;
+                            else 
+                                n_ciclo <= 4;
+                            end if;
+
+                        when "10" => 
+                            if task_count = 0 then
+                                pos_in  <= 1;
+                                n_ciclo <= 14;
+                            else 
+                                idx     <= 1;
+                                n_ciclo <= 10;
+                            end if;
+
+                        when "11" =>
+                                n_ciclo <= 20;
+
+                        when others => null;
+
+                        end case;
+
+                    elsif n_ciclo = 2 then
+                          n_ciclo <= 3;
+
+                    elsif n_ciclo = 3 then
+                          if idx = task_count then
+                              op_complete_reg <= 1;
+                          else 
+                              idx <= idx + 1 ;
+                              n_ciclo <= 2;
+                          end if;
+
+                    elsif n_ciclo = 4 then
+                          n_ciclo <= 5;
+
+                    elsif n_ciclo = 5 then
+                          out_task_id <= i_mem_data(7 downto 2);
+                          idx         <= 1;
+
+                          if task_count = 1 then
+                              n_ciclo <= 8;
+                          else 
+                              n_ciclo <= 6;
+                          end if;
+
+                    elsif n_ciclo = 6 then
+                        
+
+
+                       
+                
+                                
+
+                
+
+  
 
 
 
