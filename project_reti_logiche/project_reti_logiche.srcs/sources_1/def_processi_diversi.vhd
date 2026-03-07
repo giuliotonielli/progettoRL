@@ -356,7 +356,7 @@ lambda : process(current_state, i_start, op_complete)
 
 
                 elsif n_ciclo = 9 then
-                      op_complete_reg <= 1;
+                      op_complete_reg <= '1';
                       n_ciclo <= 31;
 
 
@@ -404,8 +404,6 @@ lambda : process(current_state, i_start, op_complete)
                 elsif n_ciclo = 20 then
                     op_complete_reg <= '1';
                     n_ciclo         <= 31;
-
-                end if;
 
 
                 elsif n_ciclo = 31 then
