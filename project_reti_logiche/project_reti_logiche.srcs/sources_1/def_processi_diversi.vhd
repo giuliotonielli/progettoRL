@@ -39,6 +39,8 @@ architecture Behavioral of project_reti_logiche_fsm_min is
      signal idx        : integer range 0 to 64 := 0;
      signal pos_in     : integer range 0 to 64 := 1;
 
+     signal rst_don    : std_logic  := '0';
+
 begin
 
 
@@ -71,7 +73,9 @@ lambda : process(current_state, i_start, op_complete)
         case current_state is
 
             when S_RST =>
-                next_state <= S_IDLE;
+                if rst_done = 1 then
+                    next_state <= S_IDLE;
+                end if;
 
             when S_IDLE =>
                 if i_start = '1' then
@@ -103,6 +107,7 @@ lambda : process(current_state, i_start, op_complete)
         
         if i_rst = '1' then
             current_state <= S_RST;
+            rst_done      <= '0';
             op            <= (others => '0');
             task_id       <= (others => '0');
             task_priority <= (others => '0');
@@ -111,6 +116,12 @@ lambda : process(current_state, i_start, op_complete)
         elsif rising_edge(i_clk) then
             current_state <= next_state;
 
+            if current_state = S_RST then
+                rst_done <= '1';
+            else 
+                rst_done <= '0';
+            end if;
+                
             if current_state = S_IDLE and i_start = '1' then
                 op            <= i_op;
                 task_id       <= i_task_id;
