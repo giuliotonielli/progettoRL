@@ -39,7 +39,7 @@ architecture Behavioral of project_reti_logiche_fsm_min is
      signal idx        : integer range 0 to 64 := 0;
      signal pos_in     : integer range 0 to 64 := 1;
 
-     signal rst_don    : std_logic  := '0';
+     signal rst_done    : std_logic  := '0';
 
 begin
 
