@@ -181,8 +181,15 @@ lambda : process(current_state, i_start, op_complete)
                 elsif n_ciclo = 8 then
                     o_mem_en   <= '1';
                     o_mem_we   <= '1';
+                    o_mem_addr <= std_logic_vector(to_unsigned(task_count , 16));
+                    o_mem_data <= (others => '0');
+
+
+                elsif n_ciclo = 9 then
+                    o_mem_en   <= '1';
+                    o_mem_we   <= '1';
                     o_mem_addr <= (others => '0');
-                    o_mem_data <= std_logic_vector(to_unsigned(task_count - 1, 8));
+                    o_mem_data <= std_logic_vector(to_unsigned(task_count - 1 , 8 ) );
 
                
                 elsif n_ciclo = 10 then
@@ -266,7 +273,7 @@ lambda : process(current_state, i_start, op_complete)
                         when "00" =>
                             if to_integer(unsigned(i_mem_data)) = 0 then
                                 op_complete_reg <= '1';
-                                n_ciclo         <= 30;
+                                n_ciclo         <= 31;
                             else
                                 idx     <= 1;
                                 n_ciclo <= 2;
@@ -277,7 +284,7 @@ lambda : process(current_state, i_start, op_complete)
                             if to_integer(unsigned(i_mem_data)) = 0 then
                                 out_task_id     <= (others => '0');
                                 op_complete_reg <= '1';
-                                n_ciclo         <= 30;
+                                n_ciclo         <= 31;
                             else
                                 n_ciclo <= 4;
                             end if;
@@ -286,9 +293,9 @@ lambda : process(current_state, i_start, op_complete)
                         when "10" =>
                             if to_integer(unsigned(i_mem_data)) = 63 then
                                  op_complete_reg <= '1';
-                                 n_ciclo <= 30;
+                                 n_ciclo <= 31;
 
-                            if to_integer(unsigned(i_mem_data)) = 0 then
+                            elsif to_integer(unsigned(i_mem_data)) = 0 then
                                 pos_in  <= 1;
                                 n_ciclo <= 14;
                             else
@@ -311,7 +318,7 @@ lambda : process(current_state, i_start, op_complete)
                 elsif n_ciclo = 3 then
                     if idx = task_count then
                         op_complete_reg <= '1';
-                        n_ciclo         <= 30;
+                        n_ciclo         <= 31;
                     else
                         idx     <= idx + 1;
                         n_ciclo <= 2;
@@ -345,11 +352,14 @@ lambda : process(current_state, i_start, op_complete)
 
                
                 elsif n_ciclo = 8 then
-                    op_complete_reg <= '1';
-                    n_ciclo         <= 30;
+                      n_ciclo <= 9;
 
 
-               
+                elsif n_ciclo = 9 then
+                      op_complete_reg <= 1;
+                      n_ciclo <= 31;
+
+
                 elsif n_ciclo = 10 then
                     n_ciclo <= 11;
 
@@ -388,14 +398,21 @@ lambda : process(current_state, i_start, op_complete)
                
                 elsif n_ciclo = 15 then
                     op_complete_reg <= '1';
-                    n_ciclo         <= 30;
+                    n_ciclo         <= 31;
 
 
                 elsif n_ciclo = 20 then
                     op_complete_reg <= '1';
-                    n_ciclo         <= 30;
+                    n_ciclo         <= 31;
 
                 end if;
+
+
+                elsif n_ciclo = 31 then
+                    null;
+                end if;
+
+                    
             end if; 
                 
             if current_state = S_DONE and i_start = '0' then
