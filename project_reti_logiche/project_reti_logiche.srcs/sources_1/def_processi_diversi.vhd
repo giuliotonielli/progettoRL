@@ -67,13 +67,13 @@ delta : process(current_state)
 
 
 
-lambda : process(current_state, i_start, op_complete)
+lambda : process(current_state, i_start, op_complete,rst_done)
     begin
         next_state <= current_state;
         case current_state is
 
             when S_RST =>
-                if rst_done = 1 then
+                if rst_done = '1' then
                     next_state <= S_IDLE;
                 end if;
 
