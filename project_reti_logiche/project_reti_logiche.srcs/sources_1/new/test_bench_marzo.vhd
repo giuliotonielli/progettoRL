@@ -28,26 +28,33 @@ architecture project_tb_arch of project_tb is
         op : std_logic_vector(1 downto 0);
     end record scenario_config_type_t;
 
-    constant SCENARIO_SIZE : integer := 9;
+    constant SCENARIO_SIZE : integer := 14;
     type scenario_config_type is array (0 to SCENARIO_SIZE-1) of scenario_config_type_t;
 
     signal scenario_config : scenario_config_type := (
-        (task_id => "000001", task_priority => "01", op => "10"), -- Post memory: [00000001,00000101]
-        (task_id => "000000", task_priority => "00", op => "11"), -- Post memory: [00000000]
-        (task_id => "000001", task_priority => "01", op => "10"), -- Post memory: [00000001,00000101]
-        (task_id => "000010", task_priority => "01", op => "10"), -- Post memory: [00000010,00000101,00001001]
-        (task_id => "000011", task_priority => "10", op => "10"), -- Post memory: [00000011,00000101,00001001,00001110]
-        (task_id => "000100", task_priority => "00", op => "10"), -- Post memory: [00000100,00010000,00000101,00001001,00001110]
-        (task_id => "000000", task_priority => "00", op => "01"), -- Post memory: [00000011,00000101,00001001,00001110]
-        (task_id => "000000", task_priority => "00", op => "00"), -- Post memory: [00000011,00000110,00001010,00001111]
-        (task_id => "000000", task_priority => "00", op => "00")  -- Post memory: [00000011,00000111,00001011,00001111]
+        (task_id => "000001", task_priority => "01", op => "10"), -- Post memory: [00000001,00000101] --add su lista vuota
+        (task_id => "000000", task_priority => "00", op => "11"), -- Post memory: [00000000]  --svuota lista
+        (task_id => "000001", task_priority => "01", op => "10"), -- Post memory: [00000001,00000101] --add task
+        (task_id => "000010", task_priority => "01", op => "10"), -- Post memory: [00000010,00000101,00001001] --add task con stessa priority
+        (task_id => "000011", task_priority => "10", op => "10"), -- Post memory: [00000011,00000101,00001001,00001110] --add task con priority minore
+        (task_id => "000100", task_priority => "00", op => "10"), -- Post memory: [00000100,00010000,00000101,00001001,00001110]  --add task con priority maggiore
+        (task_id => "000000", task_priority => "00", op => "01"), -- Post memory: [00000011,00000101,00001001,00001110]  --remove primo task
+        (task_id => "000000", task_priority => "00", op => "00"), -- Post memory: [00000011,00000110,00001010,00001111]  -- decrementa priority a tutti (+1)
+        (task_id => "000000", task_priority => "00", op => "00")  -- Post memory: [00000011,00000111,00001011,00001111] -- decrementa priority a tutti nel post tutti a 3
+		(task_id => "000000", task_priority => "00", op => "00")  -- Post memory: [00000011,00000111,00001011,00001111] -- decrementa priority su priority gia saturata
+		(task_id => "000101", task_priority => "00", op => "11")  -- Post memory: [00000000]  Svuota lista
+        (task_id => "000110", task_priority => "00", op => "01")  -- Post memory: [00000000]  Rimuovi da lista vuota 
+        (task_id => "000111", task_priority => "00", op => "00")  -- Post memory: [00000000]  Abbasso prio da lista vuota
+        (task_id => "001000", task_priority => "00", op => "11")  -- Post memory: [00000000]  Svuoto lista su lista già vuota RICORDA PUOI METTERE ADD TASK CON PRIORITY INTERMEDIA
+		
+		
     );
 
     type scenario_single_result_type is array (0 to 32) of std_logic_vector(7 downto 0);
     type scenario_result_type is array (0 to 100) of scenario_single_result_type;
     type int_array_t is array (0 to SCENARIO_SIZE - 1) of integer;
     constant CHECK_SIZE_ARRAY : int_array_t := (
-        2,1,2,3,4,5,4,4,4
+        2,1,2,3,4,5,4,4,4,4,1,1,1,1
     );
     
     signal scenario_result : scenario_result_type := (
@@ -60,7 +67,13 @@ architecture project_tb_arch of project_tb is
         ( "00000011", "00000101", "00001001", "00001110", others => "00000000"),
         ( "00000011", "00000110", "00001010", "00001111", others => "00000000"),
         ( "00000011", "00000111", "00001011", "00001111", others => "00000000"),
-        others => (others => "00000000")
+		( "00000011", "00000111", "00001011", "00001111", others => "00000000"),
+		( "00000000", others => "00000000"),
+        ( "00000000", others => "00000000"),
+        ( "00000000", others => "00000000"),
+        ( "00000000", others => "00000000"),
+        others => (others => "00000000" 
+		
     );
 
 
