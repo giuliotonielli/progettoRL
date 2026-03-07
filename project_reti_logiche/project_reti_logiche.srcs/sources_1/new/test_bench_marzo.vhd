@@ -210,6 +210,42 @@ begin
             report "Test step " & integer'image(i) & " OK.";
         end loop;
 
+        --INSERISCI 63 TASK
+		for i in 1 to 63 loop
+            tb_i_task_id    <= std_logic_vector(to_unsigned(i, 6));
+            tb_task_priority <= "01";
+            tb_op           <= "10";
+            tb_start        <= '1';
+            wait until rising_edge(tb_done);
+            tb_start <= '0';
+            wait until falling_edge(tb_done);
+            wait until falling_edge(tb_clk);
+        end loop;
+
+        --VERIFICA CHE INSERIMENTO è ANDATO A BUON FINE
+		assert RAM(0) = "00111111"
+            report "TEST FALLITO (full-queue): RAM(0) dovrebbe essere 63 (00111111), actual="
+                   & integer'image(to_integer(unsigned(RAM(0))))
+            severity failure;
+        report "Test FULL QUEUE (63 task inseriti) OK.";
+
+        --PROVA AD INSERIRE NUOVO TASK
+		tb_i_task_id    <= "000001";   -- ID 1 è già in coda
+        tb_task_priority <= "10";
+        tb_op           <= "10";
+        tb_start        <= '1';
+        wait until rising_edge(tb_done);
+        tb_start <= '0';
+        wait until falling_edge(tb_done);
+        wait until falling_edge(tb_clk);
+
+        assert RAM(0) = "00111111"
+            report "TEST FALLITO (full-queue overflow): RAM(0) dovrebbe restare 63 (00111111), actual="
+                   & integer'image(to_integer(unsigned(RAM(0))))
+            severity failure;
+        report "Test FULL QUEUE (tentativo inserimento con coda piena) OK.";
+
+		
         assert false report "Simulation Ended! TEST PASSATO (EXAMPLE)" severity failure;
     end process;
 
