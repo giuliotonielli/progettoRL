@@ -24,7 +24,16 @@ architecture Behavioral of project_reti_logiche is
     constant MAX_TASKS : integer := 63;
 
     type state_type is (S_RST, S_IDLE, S_BUSY, S_DONE);
-    type busy_phase_type is (BP_APPLY, BP_WRITE_COUNT, BP_WRITE_TASKS);
+    type busy_phase_type is (
+        BP_APPLY,
+        BP_INC_LOOP,
+        BP_REMOVE_SHIFT,
+        BP_INSERT_SCAN,
+        BP_INSERT_SHIFT,
+        BP_INSERT_WRITE,
+        BP_WRITE_COUNT,
+        BP_WRITE_TASKS
+    );
     type task_array_t is array (1 to MAX_TASKS) of std_logic_vector(7 downto 0);
 
     signal next_state, current_state : state_type;
@@ -37,6 +46,9 @@ architecture Behavioral of project_reti_logiche is
     signal task_list     : task_array_t := (others => (others => '0'));
     signal task_count    : integer range 0 to MAX_TASKS := 0;
     signal write_index   : integer range 0 to MAX_TASKS := 0;
+    signal insert_pos    : integer range 1 to MAX_TASKS := 1;
+    signal scan_index    : integer range 1 to MAX_TASKS := 1;
+    signal shift_index   : integer range 0 to MAX_TASKS := 0;
     signal busy_phase    : busy_phase_type := BP_APPLY;
 
     signal rst_done      : std_logic := '0';
@@ -50,6 +62,9 @@ architecture Behavioral of project_reti_logiche is
     signal task_list_n     : task_array_t;
     signal task_count_n    : integer range 0 to MAX_TASKS;
     signal write_index_n   : integer range 0 to MAX_TASKS;
+    signal insert_pos_n    : integer range 1 to MAX_TASKS;
+    signal scan_index_n    : integer range 1 to MAX_TASKS;
+    signal shift_index_n   : integer range 0 to MAX_TASKS;
     signal busy_phase_n    : busy_phase_type;
 
     signal rst_done_n      : std_logic;
@@ -137,12 +152,11 @@ begin
     datapath_comb : process(
         current_state, i_start, i_op, i_task_id, i_task_priority,
         op_done, busy_phase, task_list, task_count, write_index,
+        insert_pos, scan_index, shift_index,
         op, task_id, task_priority, out_task_id
     )
         variable v_list       : task_array_t;
         variable v_count      : integer range 0 to MAX_TASKS;
-        variable v_insert_pos : integer range 1 to MAX_TASKS;
-        variable v_new_task   : std_logic_vector(7 downto 0);
     begin
         op_n            <= op;
         task_id_n       <= task_id;
@@ -151,6 +165,9 @@ begin
         task_list_n     <= task_list;
         task_count_n    <= task_count;
         write_index_n   <= write_index;
+        insert_pos_n    <= insert_pos;
+        scan_index_n    <= scan_index;
+        shift_index_n   <= shift_index;
         busy_phase_n    <= busy_phase;
         rst_done_n      <= '0';
         op_done_n       <= '0';
@@ -158,6 +175,9 @@ begin
         if current_state = S_RST then
             task_count_n  <= 0;
             write_index_n <= 0;
+            insert_pos_n  <= 1;
+            scan_index_n  <= 1;
+            shift_index_n <= 0;
             busy_phase_n  <= BP_APPLY;
             out_task_id_n <= (others => '0');
             rst_done_n    <= '1';
@@ -169,6 +189,9 @@ begin
             task_priority_n <= i_task_priority;
             out_task_id_n   <= (others => '0');
             write_index_n   <= 0;
+            insert_pos_n    <= 1;
+            scan_index_n    <= 1;
+            shift_index_n   <= 0;
             busy_phase_n    <= BP_APPLY;
         end if;
 
@@ -180,63 +203,118 @@ begin
 
                     case op is
                         when "00" =>
-                            for i in 1 to MAX_TASKS loop
-                                if i <= v_count then
-                                    if v_list(i)(1 downto 0) /= "11" then
-                                        v_list(i)(1 downto 0) :=
-                                            std_logic_vector(unsigned(v_list(i)(1 downto 0)) + 1);
-                                    end if;
-                                end if;
-                            end loop;
+                            if v_count = 0 then
+                                write_index_n <= 0;
+                                busy_phase_n  <= BP_WRITE_COUNT;
+                            else
+                                scan_index_n <= 1;
+                                busy_phase_n <= BP_INC_LOOP;
+                            end if;
 
                         when "01" =>
                             if v_count = 0 then
                                 out_task_id_n <= (others => '0');
+                                write_index_n <= 0;
+                                busy_phase_n  <= BP_WRITE_COUNT;
                             else
                                 out_task_id_n <= v_list(1)(7 downto 2);
-                                for i in 1 to MAX_TASKS - 1 loop
-                                    if i <= v_count - 1 then
-                                        v_list(i) := v_list(i + 1);
-                                    end if;
-                                end loop;
-                                v_count := v_count - 1;
+                                shift_index_n <= 1;
+                                busy_phase_n  <= BP_REMOVE_SHIFT;
                             end if;
 
                         when "10" =>
-                            if task_id /= "000000" then
-                                if v_count < MAX_TASKS then
-                                    v_new_task := task_id & task_priority;
-                                    v_insert_pos := v_count + 1;
-
-                                    for i in 1 to MAX_TASKS loop
-                                        if i <= v_count then
-                                            if unsigned(v_list(i)(1 downto 0)) > unsigned(task_priority) then
-                                                v_insert_pos := i;
-                                                exit;
-                                            end if;
-                                        end if;
-                                    end loop;
-
-                                    for i in MAX_TASKS downto 2 loop
-                                        if (i > v_insert_pos) and (i <= v_count + 1) then
-                                            v_list(i) := v_list(i - 1);
-                                        end if;
-                                    end loop;
-
-                                    v_list(v_insert_pos) := v_new_task;
-                                    v_count := v_count + 1;
-                                end if;
+                            if (task_id /= "000000") and (v_count < MAX_TASKS) then
+                                insert_pos_n  <= v_count + 1;
+                                scan_index_n  <= 1;
+                                shift_index_n <= v_count;
+                                write_index_n <= 0;
+                                busy_phase_n  <= BP_INSERT_SCAN;
+                            else
+                                write_index_n <= 0;
+                                busy_phase_n  <= BP_WRITE_COUNT;
                             end if;
 
                         when "11" =>
-                            v_count := 0;
+                            task_count_n  <= 0;
+                            write_index_n <= 0;
+                            busy_phase_n  <= BP_WRITE_COUNT;
 
                         when others =>
-                            null;
+                            write_index_n <= 0;
+                            busy_phase_n  <= BP_WRITE_COUNT;
                     end case;
 
+                when BP_INC_LOOP =>
+                    if scan_index <= task_count then
+                        v_list := task_list;
+
+                        if v_list(scan_index)(1 downto 0) /= "11" then
+                            v_list(scan_index)(1 downto 0) :=
+                                std_logic_vector(unsigned(v_list(scan_index)(1 downto 0)) + 1);
+                        end if;
+
+                        task_list_n <= v_list;
+
+                        if scan_index = task_count then
+                            scan_index_n <= 1;
+                            write_index_n <= 0;
+                            busy_phase_n <= BP_WRITE_COUNT;
+                        else
+                            scan_index_n <= scan_index + 1;
+                        end if;
+                    else
+                        scan_index_n <= 1;
+                        write_index_n <= 0;
+                        busy_phase_n <= BP_WRITE_COUNT;
+                    end if;
+
+                when BP_REMOVE_SHIFT =>
+                    if shift_index < task_count then
+                        v_list := task_list;
+                        v_list(shift_index) := v_list(shift_index + 1);
+                        task_list_n <= v_list;
+                        shift_index_n <= shift_index + 1;
+                    else
+                        task_count_n  <= task_count - 1;
+                        shift_index_n <= 0;
+                        write_index_n <= 0;
+                        busy_phase_n  <= BP_WRITE_COUNT;
+                    end if;
+
+                when BP_INSERT_SCAN =>
+                    if scan_index <= task_count then
+                        if unsigned(task_list(scan_index)(1 downto 0)) > unsigned(task_priority) then
+                            insert_pos_n  <= scan_index;
+                            shift_index_n <= task_count;
+                            busy_phase_n  <= BP_INSERT_SHIFT;
+                        else
+                            scan_index_n <= scan_index + 1;
+                        end if;
+                    else
+                        shift_index_n <= task_count;
+                        busy_phase_n  <= BP_INSERT_SHIFT;
+                    end if;
+
+                when BP_INSERT_SHIFT =>
+                    if (shift_index >= insert_pos) and (shift_index > 0) then
+                        v_list := task_list;
+                        v_list(shift_index + 1) := v_list(shift_index);
+                        task_list_n <= v_list;
+
+                        if shift_index = insert_pos then
+                            busy_phase_n <= BP_INSERT_WRITE;
+                        else
+                            shift_index_n <= shift_index - 1;
+                        end if;
+                    else
+                        busy_phase_n <= BP_INSERT_WRITE;
+                    end if;
+
+                when BP_INSERT_WRITE =>
+                    v_list := task_list;
+                    v_list(insert_pos) := task_id & task_priority;
                     task_list_n   <= v_list;
-                    task_count_n  <= v_count;
+                    task_count_n  <= task_count + 1;
                     write_index_n <= 0;
                     busy_phase_n  <= BP_WRITE_COUNT;
 
@@ -271,6 +349,9 @@ begin
             out_task_id   <= (others => '0');
             task_count    <= 0;
             write_index   <= 0;
+            insert_pos    <= 1;
+            scan_index    <= 1;
+            shift_index   <= 0;
             busy_phase    <= BP_APPLY;
             rst_done      <= '0';
             op_done       <= '0';
@@ -282,6 +363,9 @@ begin
             task_list     <= task_list_n;
             task_count    <= task_count_n;
             write_index   <= write_index_n;
+            insert_pos    <= insert_pos_n;
+            scan_index    <= scan_index_n;
+            shift_index   <= shift_index_n;
             busy_phase    <= busy_phase_n;
             rst_done      <= rst_done_n;
             op_done       <= op_done_n;
