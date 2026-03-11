@@ -41,7 +41,9 @@ architecture project_tb_arch of project_tb is
         (task_id => "000000", task_priority => "00", op => "01"), -- Post memory: [00000011,00000101,00001001,00001110]  --remove primo task
         (task_id => "000000", task_priority => "00", op => "00"), -- Post memory: [00000011,00000110,00001010,00001111]  -- decrementa priority a tutti (+1)
         (task_id => "000000", task_priority => "00", op => "00"), -- Post memory: [00000011,00000111,00001011,00001111] -- decrementa priority a tutti nel post tutti a 3
-		(task_id => "000000", task_priority => "00", op => "00"), -- Post memory: [00000011,00000111,00001011,00001111] -- decrementa priority su priority gia saturata
+		
+        -- da qui test nostri
+        (task_id => "000000", task_priority => "00", op => "00"), -- Post memory: [00000011,00000111,00001011,00001111] -- decrementa priority su priority gia saturata
 		(task_id => "000101", task_priority => "00", op => "11"), -- Post memory: [00000000]  Svuota lista
         (task_id => "000110", task_priority => "00", op => "01"), -- Post memory: [00000000]  Rimuovi da lista vuota 
         (task_id => "000111", task_priority => "00", op => "00"), -- Post memory: [00000000]  Abbasso prio da lista vuota
