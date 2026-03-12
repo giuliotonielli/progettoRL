@@ -44,7 +44,7 @@ architecture project_tb_arch of project_tb is
         (task_id => "000000", task_priority => "00", op => "00"), -- Post memory: [00000011,00000110,00001010,00001111]
         (task_id => "000000", task_priority => "00", op => "00"), -- Post memory: [00000011,00000111,00001011,00001111]
 
-        -- Nuovi test stress OP=01: rimozioni ripetute, shift completo, remove su lista vuota
+        -- stress su remove first task (OP = 01)
         (task_id => "000000", task_priority => "00", op => "01"), -- Post memory: [00000010,00001011,00001111]
         (task_id => "000000", task_priority => "00", op => "01"), -- Post memory: [00000001,00001111]
         (task_id => "000000", task_priority => "00", op => "01"), -- Post memory: [00000000]
@@ -75,7 +75,6 @@ architecture project_tb_arch of project_tb is
         ( "00000011", "00000110", "00001010", "00001111", others => "00000000"),
         ( "00000011", "00000111", "00001011", "00001111", others => "00000000"),
 
-        -- Output attesi dei nuovi test OP=01
         ( "00000010", "00001011", "00001111", others => "00000000"),
         ( "00000001", "00001111", others => "00000000"),
         ( "00000000", others => "00000000"),
