@@ -51,24 +51,6 @@ architecture Behavioral of project_reti_logiche is
 		S_DONE
 	);
 
-	function clamp_count(data : std_logic_vector(7 downto 0)) return unsigned is
-	begin
-		if data(7 downto 6) /= "00" then
-			return MAX_TASKS_U;
-		end if;
-		return unsigned(data(5 downto 0));
-	end function;
-
-	function inc_priority(task_word : std_logic_vector(7 downto 0)) return std_logic_vector is
-		variable next_word : std_logic_vector(7 downto 0);
-	begin
-		next_word := task_word;
-		if next_word(1 downto 0) /= "11" then
-			next_word(1 downto 0) := std_logic_vector(unsigned(next_word(1 downto 0)) + 1);
-		end if;
-		return next_word;
-	end function;
-
 	signal current_state     : state_type := S_RESET;
 	signal next_state        : state_type := S_RESET;
 	signal op_reg            : std_logic_vector(1 downto 0) := (others => '0');
@@ -113,7 +95,10 @@ begin
 	)
 		variable mem_count : unsigned(5 downto 0);
 	begin
-		mem_count := clamp_count(i_mem_data);
+		mem_count := unsigned(i_mem_data(5 downto 0));
+		if i_mem_data(7 downto 6) /= "00" then
+			mem_count := MAX_TASKS_U;
+		end if;
 		next_state <= current_state;
 
 		case current_state is
@@ -265,7 +250,11 @@ begin
 				o_mem_en   <= '1';
 				o_mem_we   <= '1';
 				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
-				o_mem_data <= inc_priority(data_reg);
+				if data_reg(1 downto 0) /= "11" then
+					o_mem_data <= data_reg(7 downto 2) & std_logic_vector(unsigned(data_reg(1 downto 0)) + 1);
+				else
+					o_mem_data <= data_reg;
+				end if;
 
 			when S_REMOVE_HEAD_READ =>
 				o_mem_en   <= '1';
@@ -327,7 +316,10 @@ begin
 			data_reg          <= (others => '0');
 		elsif rising_edge(i_clk) then
 			current_state <= next_state;
-			mem_count := clamp_count(i_mem_data);
+			mem_count := unsigned(i_mem_data(5 downto 0));
+			if i_mem_data(7 downto 6) /= "00" then
+				mem_count := MAX_TASKS_U;
+			end if;
 
 			case current_state is
 				when S_RESET =>
