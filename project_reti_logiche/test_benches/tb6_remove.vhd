@@ -30,7 +30,7 @@ architecture project_tb_arch of project_tb is
         op : std_logic_vector(1 downto 0);
     end record scenario_config_type_t;
 
-    constant SCENARIO_SIZE : integer := 9;
+    constant SCENARIO_SIZE : integer := 19;
     type scenario_config_type is array (0 to SCENARIO_SIZE-1) of scenario_config_type_t;
 
     signal scenario_config : scenario_config_type := (
@@ -42,14 +42,26 @@ architecture project_tb_arch of project_tb is
         (task_id => "000100", task_priority => "00", op => "10"), -- Post memory: [00000100,00010000,00000101,00001001,00001110]
         (task_id => "000000", task_priority => "00", op => "01"), -- Post memory: [00000011,00000101,00001001,00001110]
         (task_id => "000000", task_priority => "00", op => "00"), -- Post memory: [00000011,00000110,00001010,00001111]
-        (task_id => "000000", task_priority => "00", op => "00")  -- Post memory: [00000011,00000111,00001011,00001111]
+        (task_id => "000000", task_priority => "00", op => "00"), -- Post memory: [00000011,00000111,00001011,00001111]
+
+        -- Nuovi test stress OP=01: rimozioni ripetute, shift completo, remove su lista vuota
+        (task_id => "000000", task_priority => "00", op => "01"), -- Post memory: [00000010,00001011,00001111]
+        (task_id => "000000", task_priority => "00", op => "01"), -- Post memory: [00000001,00001111]
+        (task_id => "000000", task_priority => "00", op => "01"), -- Post memory: [00000000]
+        (task_id => "000100", task_priority => "00", op => "10"), -- Post memory: [00000001,00010000]
+        (task_id => "000101", task_priority => "10", op => "10"), -- Post memory: [00000010,00010000,00010110]
+        (task_id => "000110", task_priority => "01", op => "10"), -- Post memory: [00000011,00010000,00011001,00010110]
+        (task_id => "000000", task_priority => "00", op => "01"), -- Post memory: [00000010,00011001,00010110]
+        (task_id => "000000", task_priority => "00", op => "01"), -- Post memory: [00000001,00010110]
+        (task_id => "000000", task_priority => "00", op => "11"), -- Post memory: [00000000]
+        (task_id => "000000", task_priority => "00", op => "01")  -- Post memory: [00000000]
     );
 
     type scenario_single_result_type is array (0 to 32) of std_logic_vector(7 downto 0);
     type scenario_result_type is array (0 to 100) of scenario_single_result_type;
     type int_array_t is array (0 to SCENARIO_SIZE - 1) of integer;
     constant CHECK_SIZE_ARRAY : int_array_t := (
-        2,1,2,3,4,5,4,4,4
+        2,1,2,3,4,5,4,4,4,3,2,1,2,3,4,3,2,1,1
     );
     
     signal scenario_result : scenario_result_type := (
@@ -62,6 +74,19 @@ architecture project_tb_arch of project_tb is
         ( "00000011", "00000101", "00001001", "00001110", others => "00000000"),
         ( "00000011", "00000110", "00001010", "00001111", others => "00000000"),
         ( "00000011", "00000111", "00001011", "00001111", others => "00000000"),
+
+        -- Output attesi dei nuovi test OP=01
+        ( "00000010", "00001011", "00001111", others => "00000000"),
+        ( "00000001", "00001111", others => "00000000"),
+        ( "00000000", others => "00000000"),
+        ( "00000001", "00010000", others => "00000000"),
+        ( "00000010", "00010000", "00010110", others => "00000000"),
+        ( "00000011", "00010000", "00011001", "00010110", others => "00000000"),
+        ( "00000010", "00011001", "00010110", others => "00000000"),
+        ( "00000001", "00010110", others => "00000000"),
+        ( "00000000", others => "00000000"),
+        ( "00000000", others => "00000000"),
+
         others => (others => "00000000")
     );
 
