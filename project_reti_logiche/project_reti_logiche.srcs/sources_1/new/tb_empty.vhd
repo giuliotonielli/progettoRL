@@ -29,12 +29,12 @@ architecture project_tb_arch of project_tb is
     end record scenario_config_type_t;
 
 
-    MODIFICA: numero
+    --MODIFICA: numero
     constant SCENARIO_SIZE : integer := 13;
     type scenario_config_type is array (0 to SCENARIO_SIZE-1) of scenario_config_type_t;
 
 
-    MODIFICA : inserisci
+    --MODIFICA : inserisci
     signal scenario_config : scenario_config_type := (
         (task_id => "000001", task_priority => "01", op => "10"), -- Post memory: [00000001,00000101]
         (task_id => "000000", task_priority => "00", op => "11"), -- Post memory: [00000000]
@@ -44,7 +44,7 @@ architecture project_tb_arch of project_tb is
         (task_id => "000100", task_priority => "00", op => "10"), -- Post memory: [00000100,00010000,00000101,00001001,00001110]
         (task_id => "000000", task_priority => "00", op => "01"), -- Post memory: [00000011,00000101,00001001,00001110]
         (task_id => "000000", task_priority => "00", op => "00"), -- Post memory: [00000011,00000110,00001010,00001111]
-        (task_id => "000000", task_priority => "00", op => "00")  -- Post memory: [00000011,00000111,00001011,00001111]
+        (task_id => "000000", task_priority => "00", op => "00"),  -- Post memory: [00000011,00000111,00001011,00001111]
 
         (task_id => "000101", task_priority => "00", op => "11"), -- Post memory: [00000000]  Svuota lista
         (task_id => "000110", task_priority => "00", op => "01"), -- Post memory: [00000000]  Rimuovi da lista vuota 
@@ -58,7 +58,7 @@ architecture project_tb_arch of project_tb is
      );
     
 
-    MODIFICA : aggiungi dimensione post
+    --MODIFICA : aggiungi dimensione post
     type scenario_single_result_type is array (0 to 32) of std_logic_vector(7 downto 0);
     type scenario_result_type is array (0 to 100) of scenario_single_result_type;
     type int_array_t is array (0 to SCENARIO_SIZE - 1) of integer;
@@ -67,7 +67,7 @@ architecture project_tb_arch of project_tb is
     );
 
 
-    MODIFICA: post memoria
+    --MODIFICA: post memoria
     signal scenario_result : scenario_result_type := (
         ( "00000001", "00000101", others => "00000000"),
         ( "00000000", others => "00000000"),
