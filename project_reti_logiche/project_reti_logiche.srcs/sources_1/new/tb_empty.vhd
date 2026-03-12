@@ -223,4 +223,4 @@ begin
         assert false report "Simulation Ended! TEST PASSATO (EXAMPLE)" severity failure;
     end process;
 
-end architecture
+end architecture ;
