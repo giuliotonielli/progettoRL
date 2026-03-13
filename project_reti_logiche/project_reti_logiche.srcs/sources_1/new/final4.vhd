@@ -31,19 +31,19 @@ architecture Behavioral of project_reti_logiche is
 		S_RESET,
 		S_IDLE,
 		S_READ_COUNT,
-		S_LATCH_COUNT,
+		S_HOLD_COUNT,
 		S_INC_READ,
-		S_INC_LATCH,
+		S_INC_HOLD,
 		S_INC_WRITE,
 		S_REMOVE_HEAD_READ,
-		S_REMOVE_HEAD_LATCH,
+		S_REMOVE_HEAD_HOLD,
 		S_REMOVE_SHIFT_READ,
-		S_REMOVE_SHIFT_LATCH,
+		S_REMOVE_SHIFT_HOLD,
 		S_REMOVE_SHIFT_WRITE,
 		S_INSERT_SCAN_READ,
-		S_INSERT_SCAN_LATCH,
+		S_INSERT_SCAN_HOLD,
 		S_INSERT_SHIFT_READ,
-		S_INSERT_SHIFT_LATCH,
+		S_INSERT_SHIFT_HOLD,
 		S_INSERT_SHIFT_WRITE,
 		S_INSERT_WRITE_NEW,
 		S_WRITE_COUNT,
@@ -111,9 +111,9 @@ begin
 				end if;
 
 			when S_READ_COUNT =>
-				next_state <= S_LATCH_COUNT;
+				next_state <= S_HOLD_COUNT;
 
-			when S_LATCH_COUNT =>
+			when S_HOLD_COUNT =>
 				case op_reg is
 					when "00" =>
 						if mem_count = ZERO_U then
@@ -145,9 +145,9 @@ begin
 				end case;
 
 			when S_INC_READ =>
-				next_state <= S_INC_LATCH;
+				next_state <= S_INC_HOLD;
 
-			when S_INC_LATCH =>
+			when S_INC_HOLD =>
 				next_state <= S_INC_WRITE;
 
 			when S_INC_WRITE =>
@@ -158,9 +158,9 @@ begin
 				end if;
 
 			when S_REMOVE_HEAD_READ =>
-				next_state <= S_REMOVE_HEAD_LATCH;
+				next_state <= S_REMOVE_HEAD_HOLD;
 
-			when S_REMOVE_HEAD_LATCH =>
+			when S_REMOVE_HEAD_HOLD =>
 				if task_count_reg = ONE_U then
 					next_state <= S_WRITE_COUNT;
 				else
@@ -168,9 +168,9 @@ begin
 				end if;
 
 			when S_REMOVE_SHIFT_READ =>
-				next_state <= S_REMOVE_SHIFT_LATCH;
+				next_state <= S_REMOVE_SHIFT_HOLD;
 
-			when S_REMOVE_SHIFT_LATCH =>
+			when S_REMOVE_SHIFT_HOLD =>
 				next_state <= S_REMOVE_SHIFT_WRITE;
 
 			when S_REMOVE_SHIFT_WRITE =>
@@ -181,9 +181,9 @@ begin
 				end if;
 
 			when S_INSERT_SCAN_READ =>
-				next_state <= S_INSERT_SCAN_LATCH;
+				next_state <= S_INSERT_SCAN_HOLD;
 
-			when S_INSERT_SCAN_LATCH =>
+			when S_INSERT_SCAN_HOLD =>
 				if unsigned(i_mem_data(1 downto 0)) > unsigned(task_priority_reg) then
 					next_state <= S_INSERT_SHIFT_READ;
 				elsif index_reg = task_count_reg then
@@ -193,9 +193,9 @@ begin
 				end if;
 
 			when S_INSERT_SHIFT_READ =>
-				next_state <= S_INSERT_SHIFT_LATCH;
+				next_state <= S_INSERT_SHIFT_HOLD;
 
-			when S_INSERT_SHIFT_LATCH =>
+			when S_INSERT_SHIFT_HOLD =>
 				next_state <= S_INSERT_SHIFT_WRITE;
 
 			when S_INSERT_SHIFT_WRITE =>
@@ -337,7 +337,7 @@ begin
 						out_task_id_reg   <= (others => '0');
 					end if;
 
-				when S_LATCH_COUNT =>
+				when S_HOLD_COUNT =>
 					task_count_reg <= mem_count;
 
 					case op_reg is
@@ -365,7 +365,7 @@ begin
 							task_count_reg <= (others => '0');
 					end case;
 
-				when S_INC_LATCH =>
+				when S_INC_HOLD =>
 					data_reg <= i_mem_data;
 
 				when S_INC_WRITE =>
@@ -373,7 +373,7 @@ begin
 						index_reg <= index_reg + ONE_U;
 					end if;
 
-				when S_REMOVE_HEAD_LATCH =>
+				when S_REMOVE_HEAD_HOLD =>
 					out_task_id_reg <= i_mem_data(7 downto 2);
 
 					if task_count_reg = ONE_U then
@@ -382,7 +382,7 @@ begin
 						index_reg <= TWO_U;
 					end if;
 
-				when S_REMOVE_SHIFT_LATCH =>
+				when S_REMOVE_SHIFT_HOLD =>
 					data_reg <= i_mem_data;
 
 				when S_REMOVE_SHIFT_WRITE =>
@@ -392,7 +392,7 @@ begin
 						index_reg <= index_reg + ONE_U;
 					end if;
 
-				when S_INSERT_SCAN_LATCH =>
+				when S_INSERT_SCAN_HOLD =>
 					if unsigned(i_mem_data(1 downto 0)) > unsigned(task_priority_reg) then
 						insert_pos_reg <= index_reg;
 						index_reg      <= task_count_reg;
@@ -400,7 +400,7 @@ begin
 						index_reg <= index_reg + ONE_U;
 					end if;
 
-				when S_INSERT_SHIFT_LATCH =>
+				when S_INSERT_SHIFT_HOLD =>
 					data_reg <= i_mem_data;
 
 				when S_INSERT_SHIFT_WRITE =>
