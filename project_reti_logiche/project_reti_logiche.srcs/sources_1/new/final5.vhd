@@ -54,27 +54,27 @@ architecture Behavioral of project_reti_logiche is
 	-- Le operazioni sono spezzate in passi read/hold/write per allinearsi
 	-- alla RAM sincrona e mantenere il comportamento deterministico.
 	type STATE_TYPE is (
-		RESET,
-		IDLE,
-		READ_COUNT,
-		HOLD_COUNT,
-		INC_READ,
-		INC_HOLD,
-		INC_WRITE,
-		REMOVE_HEAD_READ,
-		REMOVE_HEAD_HOLD,
-		REMOVE_SHIFT_READ,
-		REMOVE_SHIFT_HOLD,
-		REMOVE_SHIFT_WRITE,
-		INSERT_SCAN_READ,
-		INSERT_SCAN_HOLD,
-		INSERT_SHIFT_READ,
-		INSERT_SHIFT_HOLD,
-		INSERT_SHIFT_WRITE,
-		INSERT_WRITE_NEW,
-		WRITE_COUNT,
-		COMPLETE,
-		DONE
+		RESET,             -- Stato di reset: inizializza la lista come vuota.
+		IDLE,              -- Stato di attesa: aspetta START=1 per avviare un'operazione.
+		READ_COUNT,        -- Richiede la lettura di RAM(0), cioè il numero di task.
+		HOLD_COUNT,        -- Usa il count letto per scegliere il ramo operativo (OP).
+		INC_READ,          -- Legge il task corrente durante OP=00 (incremento priorità).
+		INC_HOLD,          -- Campiona il dato letto in INC_READ nel registro interno.
+		INC_WRITE,         -- Riscrive il task con priorità incrementata (saturata a 3).
+		REMOVE_HEAD_READ,  -- Legge il primo task (RAM(1)) per OP=01.
+		REMOVE_HEAD_HOLD,  -- Acquisisce ID estratto e decide se avviare lo shift.
+		REMOVE_SHIFT_READ, -- Legge l'elemento successivo da traslare a sinistra.
+		REMOVE_SHIFT_HOLD, -- Campiona l'elemento letto per la fase di scrittura.
+		REMOVE_SHIFT_WRITE,-- Scrive l'elemento nella posizione precedente (shift left).
+		INSERT_SCAN_READ,  -- Legge un task durante la scansione per OP=10.
+		INSERT_SCAN_HOLD,  -- Confronta priorità e determina la posizione di inserimento.
+		INSERT_SHIFT_READ, -- Legge l'elemento da spostare a destra per fare spazio.
+		INSERT_SHIFT_HOLD, -- Campiona l'elemento da spostare durante lo shift right.
+		INSERT_SHIFT_WRITE,-- Scrive l'elemento una posizione più a destra.
+		INSERT_WRITE_NEW,  -- Scrive il nuovo task nella posizione di inserimento trovata.
+		WRITE_COUNT,       -- Aggiorna RAM(0) con il nuovo numero di task.
+		COMPLETE,          -- Stato ponte di chiusura prima di alzare DONE.
+		DONE               -- Operazione terminata: DONE=1 finché START non torna a 0.
 	);
 
 	signal cur_state, next_state : STATE_TYPE := RESET;
@@ -122,19 +122,10 @@ begin
 		end if;
 	end process;
 
-	process(
-		cur_state,
-		i_start,
-		dp_op_reg,
-		dp_task_id_reg,
-		dp_task_priority_reg,
-		dp_task_count_reg,
-		dp_index_reg,
-		dp_insert_pos_reg,
-		i_mem_data
-	)
+	process(cur_state, i_start, dp_op_reg, dp_task_id_reg, dp_task_priority_reg, dp_task_count_reg, dp_index_reg, dp_insert_pos_reg, i_mem_data)
 		variable mem_count : unsigned(5 downto 0);
 	begin
+
 		-- Decodifica del count letto in RAM(0).
 		-- Se il byte non è nel formato previsto (bit alti diversi da 00),
 		-- il valore viene saturato a 63 per evitare scenari non definiti.
@@ -145,6 +136,7 @@ begin
 
 		-- Default: nessuna transizione (stay).
 		-- Ogni ramo dello switch imposta il prossimo stato solo quando serve.
+
 		next_state <= cur_state;
 		case cur_state is
 			-- Uscita immediata dal reset verso attesa operazioni.
@@ -164,6 +156,7 @@ begin
 			-- Dispatcher dell'operazione:
 			-- 00 incremento priorità, 01 rimozione testa,
 			-- 10 inserimento ordinato, others clear/nessuna azione dati.
+			
 			when HOLD_COUNT =>
 				case dp_op_reg is
 					when "00" =>
@@ -620,3 +613,4 @@ begin
 		end if;
 	end process;
 end Behavioral;
+
