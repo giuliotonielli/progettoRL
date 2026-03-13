@@ -21,12 +21,6 @@ entity project_reti_logiche is
 end project_reti_logiche;
 
 architecture Behavioral of project_reti_logiche is
-	constant MAX_TASKS   : integer := 63;
-	constant MAX_TASKS_U : unsigned(5 downto 0) := to_unsigned(MAX_TASKS, 6);
-	constant ONE_U       : unsigned(5 downto 0) := to_unsigned(1, 6);
-	constant TWO_U       : unsigned(5 downto 0) := to_unsigned(2, 6);
-	constant ZERO_U      : unsigned(5 downto 0) := to_unsigned(0, 6);
-
 	type state_type is (
 		S_RESET,
 		S_IDLE,
@@ -97,7 +91,7 @@ begin
 	begin
 		mem_count := unsigned(i_mem_data(5 downto 0));
 		if i_mem_data(7 downto 6) /= "00" then
-			mem_count := MAX_TASKS_U;
+			mem_count := to_unsigned(63, 6);
 		end if;
 		next_state <= current_state;
 
@@ -116,22 +110,22 @@ begin
 			when S_HOLD_COUNT =>
 				case op_reg is
 					when "00" =>
-						if mem_count = ZERO_U then
+						if mem_count = to_unsigned(0, 6) then
 							next_state <= S_WRITE_COUNT;
 						else
 							next_state <= S_INC_READ;
 						end if;
 
 					when "01" =>
-						if mem_count = ZERO_U then
+						if mem_count = to_unsigned(0, 6) then
 							next_state <= S_WRITE_COUNT;
 						else
 							next_state <= S_REMOVE_HEAD_READ;
 						end if;
 
 					when "10" =>
-						if (task_id_reg /= "000000") and (mem_count /= MAX_TASKS_U) then
-							if mem_count = ZERO_U then
+						if (task_id_reg /= "000000") and (mem_count /= to_unsigned(63, 6)) then
+							if mem_count = to_unsigned(0, 6) then
 								next_state <= S_INSERT_WRITE_NEW;
 							else
 								next_state <= S_INSERT_SCAN_READ;
@@ -161,7 +155,7 @@ begin
 				next_state <= S_REMOVE_HEAD_HOLD;
 
 			when S_REMOVE_HEAD_HOLD =>
-				if task_count_reg = ONE_U then
+				if task_count_reg = to_unsigned(1, 6) then
 					next_state <= S_WRITE_COUNT;
 				else
 					next_state <= S_REMOVE_SHIFT_READ;
@@ -267,7 +261,7 @@ begin
 			when S_REMOVE_SHIFT_WRITE =>
 				o_mem_en   <= '1';
 				o_mem_we   <= '1';
-				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg - ONE_U);
+				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg - to_unsigned(1, 6));
 				o_mem_data <= data_reg;
 
 			when S_INSERT_SCAN_READ =>
@@ -281,7 +275,7 @@ begin
 			when S_INSERT_SHIFT_WRITE =>
 				o_mem_en   <= '1';
 				o_mem_we   <= '1';
-				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg + ONE_U);
+				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg + to_unsigned(1, 6));
 				o_mem_data <= data_reg;
 
 			when S_INSERT_WRITE_NEW =>
@@ -318,7 +312,7 @@ begin
 			current_state <= next_state;
 			mem_count := unsigned(i_mem_data(5 downto 0));
 			if i_mem_data(7 downto 6) /= "00" then
-				mem_count := MAX_TASKS_U;
+				mem_count := to_unsigned(63, 6);
 			end if;
 
 			case current_state is
@@ -342,22 +336,22 @@ begin
 
 					case op_reg is
 						when "00" =>
-							if mem_count /= ZERO_U then
-								index_reg <= ONE_U;
+							if mem_count /= to_unsigned(0, 6) then
+								index_reg <= to_unsigned(1, 6);
 							end if;
 
 						when "01" =>
-							if mem_count = ZERO_U then
+							if mem_count = to_unsigned(0, 6) then
 								out_task_id_reg <= (others => '0');
 							end if;
 
 						when "10" =>
-							if (task_id_reg /= "000000") and (mem_count /= MAX_TASKS_U) then
-								if mem_count = ZERO_U then
-									insert_pos_reg <= ONE_U;
+							if (task_id_reg /= "000000") and (mem_count /= to_unsigned(63, 6)) then
+								if mem_count = to_unsigned(0, 6) then
+									insert_pos_reg <= to_unsigned(1, 6);
 								else
-									insert_pos_reg <= mem_count + ONE_U;
-									index_reg      <= ONE_U;
+									insert_pos_reg <= mem_count + to_unsigned(1, 6);
+									index_reg      <= to_unsigned(1, 6);
 								end if;
 							end if;
 
@@ -370,16 +364,16 @@ begin
 
 				when S_INC_WRITE =>
 					if index_reg /= task_count_reg then
-						index_reg <= index_reg + ONE_U;
+						index_reg <= index_reg + to_unsigned(1, 6);
 					end if;
 
 				when S_REMOVE_HEAD_HOLD =>
 					out_task_id_reg <= i_mem_data(7 downto 2);
 
-					if task_count_reg = ONE_U then
+					if task_count_reg = to_unsigned(1, 6) then
 						task_count_reg <= (others => '0');
 					else
-						index_reg <= TWO_U;
+						index_reg <= to_unsigned(2, 6);
 					end if;
 
 				when S_REMOVE_SHIFT_HOLD =>
@@ -387,9 +381,9 @@ begin
 
 				when S_REMOVE_SHIFT_WRITE =>
 					if index_reg = task_count_reg then
-						task_count_reg <= task_count_reg - ONE_U;
+						task_count_reg <= task_count_reg - to_unsigned(1, 6);
 					else
-						index_reg <= index_reg + ONE_U;
+						index_reg <= index_reg + to_unsigned(1, 6);
 					end if;
 
 				when S_INSERT_SCAN_HOLD =>
@@ -397,7 +391,7 @@ begin
 						insert_pos_reg <= index_reg;
 						index_reg      <= task_count_reg;
 					elsif index_reg /= task_count_reg then
-						index_reg <= index_reg + ONE_U;
+						index_reg <= index_reg + to_unsigned(1, 6);
 					end if;
 
 				when S_INSERT_SHIFT_HOLD =>
@@ -405,11 +399,11 @@ begin
 
 				when S_INSERT_SHIFT_WRITE =>
 					if index_reg /= insert_pos_reg then
-						index_reg <= index_reg - ONE_U;
+						index_reg <= index_reg - to_unsigned(1, 6);
 					end if;
 
 				when S_INSERT_WRITE_NEW =>
-					task_count_reg <= task_count_reg + ONE_U;
+					task_count_reg <= task_count_reg + to_unsigned(1, 6);
 
 				when others =>
 					null;
