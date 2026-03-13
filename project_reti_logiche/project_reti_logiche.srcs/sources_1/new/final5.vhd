@@ -34,7 +34,7 @@ architecture Behavioral of project_reti_logiche is
 			i_task_id           : in std_logic_vector(5 downto 0);
 			i_task_priority     : in std_logic_vector(1 downto 0);
 			i_op                : in std_logic_vector(1 downto 0);
-			i_state_code        : in std_logic_vector(4 downto 0);
+			i_state_code        : in integer range 0 to 31;
 			i_mem_data          : in std_logic_vector(7 downto 0);
 			o_task_id           : out std_logic_vector(5 downto 0);
 			o_mem_addr          : out std_logic_vector(15 downto 0);
@@ -78,7 +78,7 @@ architecture Behavioral of project_reti_logiche is
 	);
 
 	signal cur_state, next_state : STATE_TYPE := RESET;
-	signal state_code            : std_logic_vector(4 downto 0) := "00000";
+	signal state_code            : integer range 0 to 31 := 0;
 
 	signal dp_op_reg             : std_logic_vector(1 downto 0);
 	signal dp_task_id_reg        : std_logic_vector(5 downto 0);
@@ -291,57 +291,57 @@ begin
 	process(cur_state)
 	begin
 		o_done <= '0';
-		state_code <= "00000";
+		state_code <= 0;
 
 		case cur_state is
 			when RESET =>
 				o_done <= '1';
-				state_code <= "00000";
+				state_code <= 0;
 			when IDLE =>
-				state_code <= "00001";
+				state_code <= 1;
 			when READ_COUNT =>
-				state_code <= "00010";
+				state_code <= 2;
 			when HOLD_COUNT =>
-				state_code <= "00011";
+				state_code <= 3;
 			when INC_READ =>
-				state_code <= "00100";
+				state_code <= 4;
 			when INC_HOLD =>
-				state_code <= "00101";
+				state_code <= 5;
 			when INC_WRITE =>
-				state_code <= "00110";
+				state_code <= 6;
 			when REMOVE_HEAD_READ =>
-				state_code <= "00111";
+				state_code <= 7;
 			when REMOVE_HEAD_HOLD =>
-				state_code <= "01000";
+				state_code <= 8;
 			when REMOVE_SHIFT_READ =>
-				state_code <= "01001";
+				state_code <= 9;
 			when REMOVE_SHIFT_HOLD =>
-				state_code <= "01010";
+				state_code <= 10;
 			when REMOVE_SHIFT_WRITE =>
-				state_code <= "01011";
+				state_code <= 11;
 			when INSERT_SCAN_READ =>
-				state_code <= "01100";
+				state_code <= 12;
 			when INSERT_SCAN_HOLD =>
 			-- Terminazione shift quando index torna alla insert_pos calcolata.
-				state_code <= "01101";
+				state_code <= 13;
 			when INSERT_SHIFT_READ =>
-				state_code <= "01110";
+				state_code <= 14;
 			when INSERT_SHIFT_HOLD =>
-				state_code <= "01111";
+				state_code <= 15;
 			when INSERT_SHIFT_WRITE =>
-				state_code <= "10000";
+				state_code <= 16;
 			-- Scrittura del nuovo task nella posizione definitiva.
 			when INSERT_WRITE_NEW =>
-				state_code <= "10001";
+				state_code <= 17;
 			when WRITE_COUNT =>
 			-- Aggiornamento RAM(0) con il nuovo numero task.
-				state_code <= "10010";
+				state_code <= 18;
 			when COMPLETE =>
-				state_code <= "10011";
+				state_code <= 19;
 			-- Stato ponte per chiudere pulitamente l'operazione.
 			when DONE =>
 				o_done <= '1';
-				state_code <= "10100";
+				state_code <= 20;
 			-- DONE resta alto finché START non torna a 0.
 		end case;
 	end process;
@@ -361,7 +361,7 @@ entity datapath is
 		i_task_id           : in std_logic_vector(5 downto 0);
 		i_task_priority     : in std_logic_vector(1 downto 0);
 		i_op                : in std_logic_vector(1 downto 0);
-		i_state_code        : in std_logic_vector(4 downto 0);
+		i_state_code        : in integer range 0 to 31;
 		i_mem_data          : in std_logic_vector(7 downto 0);
 		o_task_id           : out std_logic_vector(5 downto 0);
 		o_mem_addr          : out std_logic_vector(15 downto 0);
@@ -377,7 +377,7 @@ entity datapath is
 	);
 end datapath;
 
-architecture Behavioral_DP of datapath is
+architecture Behavioral of datapath is
 	-- Registri latched dagli ingressi quando parte un'operazione.
 	signal op_reg            : std_logic_vector(1 downto 0) := (others => '0');
 	signal task_id_reg       : std_logic_vector(5 downto 0) := (others => '0');
@@ -410,24 +410,24 @@ begin
 
 		case i_state_code is
 			-- RESET: forza RAM(0)=0, quindi lista vuota dopo reset.
-			when "00000" =>
+			when 0 =>
 				o_mem_en   <= '1';
 				o_mem_we   <= '1';
 				o_mem_addr <= (others => '0');
 				o_mem_data <= (others => '0');
 
 			-- READ_COUNT: richiesta lettura del contatore task.
-			when "00010" =>
+			when 2 =>
 				o_mem_en   <= '1';
 				o_mem_addr <= (others => '0');
 
 			-- INC_READ: legge il task in posizione index_reg.
-			when "00100" =>
+			when 4 =>
 				o_mem_en   <= '1';
 				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
 
 			-- INC_WRITE: riscrive con priorità incrementata e saturazione a 3.
-			when "00110" =>
+			when 6 =>
 				o_mem_en   <= '1';
 				o_mem_we   <= '1';
 				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
@@ -438,48 +438,48 @@ begin
 				end if;
 
 			-- REMOVE_HEAD_READ: legge il primo task utile (RAM(1)).
-			when "00111" =>
+			when 7 =>
 				o_mem_en   <= '1';
 				o_mem_addr <= x"0001";
 
 			-- REMOVE_SHIFT_READ: legge elemento da spostare a sinistra.
-			when "01001" =>
+			when 9 =>
 				o_mem_en   <= '1';
 				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
 
 			-- REMOVE_SHIFT_WRITE: scrive in index-1 il dato letto al ciclo prima.
-			when "01011" =>
+			when 11 =>
 				o_mem_en   <= '1';
 				o_mem_we   <= '1';
 				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg - to_unsigned(1, 6));
 				o_mem_data <= data_reg;
 
 			-- INSERT_SCAN_READ: scansiona i task per trovare punto inserimento.
-			when "01100" =>
+			when 12 =>
 				o_mem_en   <= '1';
 				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
 
 			-- INSERT_SHIFT_READ: legge task da spostare a destra.
-			when "01110" =>
+			when 14 =>
 				o_mem_en   <= '1';
 				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
 
 			-- INSERT_SHIFT_WRITE: scrive il task in index+1.
-			when "10000" =>
+			when 16 =>
 				o_mem_en   <= '1';
 				o_mem_we   <= '1';
 				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg + to_unsigned(1, 6));
 				o_mem_data <= data_reg;
 
 			-- INSERT_WRITE_NEW: salva il nuovo task in insert_pos.
-			when "10001" =>
+			when 17 =>
 				o_mem_en   <= '1';
 				o_mem_we   <= '1';
 				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(insert_pos_reg);
 				o_mem_data <= task_id_reg & task_priority_reg;
 
 			-- WRITE_COUNT: aggiorna RAM(0) col numero task corrente.
-			when "10010" =>
+			when 18 =>
 				o_mem_en   <= '1';
 				o_mem_we   <= '1';
 				o_mem_addr <= (others => '0');
@@ -514,7 +514,7 @@ begin
 
 			case i_state_code is
 				-- Stato reset operativo: azzera i registri di lavoro.
-				when "00000" =>
+				when 0 =>
 					out_task_id_reg <= (others => '0');
 					task_count_reg  <= (others => '0');
 					index_reg       <= (others => '0');
@@ -522,7 +522,7 @@ begin
 					data_reg        <= (others => '0');
 
 				-- Acquisizione ingressi all'inizio dell'operazione.
-				when "00001" =>
+				when 1 =>
 					if i_start = '1' then
 						op_reg            <= i_op;
 						task_id_reg       <= i_task_id;
@@ -530,7 +530,7 @@ begin
 						out_task_id_reg   <= (others => '0');
 					end if;
 
-				when "00011" =>
+				when 3 =>
 					task_count_reg <= mem_count;
 
 					case op_reg is
@@ -560,17 +560,17 @@ begin
 					end case;
 
 				-- Campionamento dato letto per fase di incremento priorità.
-				when "00101" =>
+				when 5 =>
 					data_reg <= i_mem_data;
 
 				-- Avanzamento indice durante il loop di incremento.
-				when "00110" =>
+				when 6 =>
 					if index_reg /= task_count_reg then
 						index_reg <= index_reg + to_unsigned(1, 6);
 					end if;
 
 				-- Salvataggio ID del task estratto e setup dello shift di remove.
-				when "01000" =>
+				when 8 =>
 					out_task_id_reg <= i_mem_data(7 downto 2);
 					if task_count_reg = to_unsigned(1, 6) then
 						task_count_reg <= (others => '0');
@@ -579,11 +579,11 @@ begin
 					end if;
 
 				-- Campionamento dato letto per shift in remove.
-				when "01010" =>
+				when 10 =>
 					data_reg <= i_mem_data;
 
 				-- Fine shift remove: decrementa count, altrimenti continua ad avanzare.
-				when "01011" =>
+				when 11 =>
 					if index_reg = task_count_reg then
 						task_count_reg <= task_count_reg - to_unsigned(1, 6);
 					else
@@ -592,7 +592,7 @@ begin
 
 				-- Scansione inserimento: trova insert_pos alla prima priorità peggiore.
 				-- Se non trova nulla, continua fino a fondo lista.
-				when "01101" =>
+				when 13 =>
 					if unsigned(i_mem_data(1 downto 0)) > unsigned(task_priority_reg) then
 						insert_pos_reg <= index_reg;
 						index_reg      <= task_count_reg;
@@ -601,17 +601,17 @@ begin
 					end if;
 
 				-- Campionamento dato durante lo shift a destra per insert.
-				when "01111" =>
+				when 15 =>
 					data_reg <= i_mem_data;
 
 				-- Shift a destra: si torna indietro fino alla insert_pos.
-				when "10000" =>
+				when 16 =>
 					if index_reg /= insert_pos_reg then
 						index_reg <= index_reg - to_unsigned(1, 6);
 					end if;
 
 				-- Dopo scrittura nuovo task, aumenta il conteggio.
-				when "10001" =>
+				when 17 =>
 					task_count_reg <= task_count_reg + to_unsigned(1, 6);
 
 				when others =>
@@ -619,4 +619,4 @@ begin
 			end case;
 		end if;
 	end process;
-end Behavioral_DP;
+end Behavioral;
