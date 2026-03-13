@@ -432,7 +432,7 @@ begin
 			-- REMOVE_HEAD_READ: legge il primo task utile (RAM(1)).
 			when 7 =>
 				o_mem_en   <= '1';
-				o_mem_addr <= x"0001";
+				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(to_unsigned(1, 6));
 
 			-- REMOVE_SHIFT_READ: legge elemento da spostare a sinistra.
 			when 9 =>
