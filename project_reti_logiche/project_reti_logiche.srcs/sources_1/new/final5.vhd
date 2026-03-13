@@ -58,20 +58,24 @@ architecture Behavioral of project_reti_logiche is
 		IDLE,              -- Stato di attesa: aspetta START=1 per avviare un'operazione.
 		READ_COUNT,        -- Richiede la lettura di RAM(0), cioè il numero di task.
 		HOLD_COUNT,        -- Usa il count letto per scegliere il ramo operativo (OP).
+
 		INC_READ,          -- Legge il task corrente durante OP=00 (incremento priorità).
 		INC_HOLD,          -- Campiona il dato letto in INC_READ nel registro interno.
 		INC_WRITE,         -- Riscrive il task con priorità incrementata (saturata a 3).
+
 		REMOVE_HEAD_READ,  -- Legge il primo task (RAM(1)) per OP=01.
 		REMOVE_HEAD_HOLD,  -- Acquisisce ID estratto e decide se avviare lo shift.
 		REMOVE_SHIFT_READ, -- Legge l'elemento successivo da traslare a sinistra.
 		REMOVE_SHIFT_HOLD, -- Campiona l'elemento letto per la fase di scrittura.
 		REMOVE_SHIFT_WRITE,-- Scrive l'elemento nella posizione precedente (shift left).
+
 		INSERT_SCAN_READ,  -- Legge un task durante la scansione per OP=10.
 		INSERT_SCAN_HOLD,  -- Confronta priorità e determina la posizione di inserimento.
 		INSERT_SHIFT_READ, -- Legge l'elemento da spostare a destra per fare spazio.
 		INSERT_SHIFT_HOLD, -- Campiona l'elemento da spostare durante lo shift right.
 		INSERT_SHIFT_WRITE,-- Scrive l'elemento una posizione più a destra.
 		INSERT_WRITE_NEW,  -- Scrive il nuovo task nella posizione di inserimento trovata.
+		
 		WRITE_COUNT,       -- Aggiorna RAM(0) con il nuovo numero di task.
 		COMPLETE,          -- Stato ponte di chiusura prima di alzare DONE.
 		DONE               -- Operazione terminata: DONE=1 finché START non torna a 0.
@@ -497,7 +501,7 @@ begin
 			index_reg         <= (others => '0');
 			insert_pos_reg    <= (others => '0');
 			data_reg          <= (others => '0');
-			
+
 		elsif rising_edge(i_clk) then
 			-- Sanitizzazione del count da RAM(0): byte non valido -> 63.
 			mem_count := unsigned(i_mem_data(5 downto 0));
