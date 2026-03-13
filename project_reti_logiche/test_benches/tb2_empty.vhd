@@ -44,7 +44,6 @@ architecture project_tb_arch of project_tb is
         (task_id => "000101", task_priority => "00", op => "11"), -- Post memory: [00000000]  Svuota lista
         (task_id => "000110", task_priority => "00", op => "01"), -- Post memory: [00000000]  Rimuovi da lista vuota
         (task_id => "000111", task_priority => "00", op => "00"), -- Post memory: [00000000]  Abbasso priority da lista vuota
-        -- ERRORE 1 CORRETTO: rimossa la virgola finale che chiudeva l'array
         (task_id => "001000", task_priority => "00", op => "11")  -- Post memory: [00000000]  Svuoto lista su lista gia' vuota
     );
 
@@ -54,8 +53,7 @@ architecture project_tb_arch of project_tb is
     -- - la rimozione da lista vuota
     -- - l'aumento della priority da lista vuota
     -- - lo svuotamento da lista gia' vuota
-    -- ERRORE 3 CORRETTO: rimosso encoding rotto "giÃ " -> "gia'"
-
+   
     type scenario_single_result_type is array (0 to 32) of std_logic_vector(7 downto 0);
     type scenario_result_type is array (0 to 100) of scenario_single_result_type;
     type int_array_t is array (0 to SCENARIO_SIZE - 1) of integer;
@@ -213,5 +211,5 @@ begin
         assert false report "Simulation Ended! TEST PASSATO (EXAMPLE)" severity failure;
     end process;
 
--- ERRORE 2 CORRETTO: aggiunto il nome dell'architettura dopo "end architecture"
+
 end architecture project_tb_arch;
