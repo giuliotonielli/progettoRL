@@ -57,9 +57,6 @@ architecture Behavioral of project_reti_logiche is
 	signal insert_pos_reg    : unsigned(5 downto 0) := (others => '0');
 	signal data_reg          : std_logic_vector(7 downto 0) := (others => '0');
 
-	attribute fsm_encoding : string;
-	attribute fsm_encoding of current_state : signal is "sequential";
-
 begin
 	o_task_id <= out_task_id_reg;
 
