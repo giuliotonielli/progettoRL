@@ -222,7 +222,7 @@ begin
 			when REMOVE_SHIFT_HOLD =>
 				next_state <= REMOVE_SHIFT_WRITE;
 
-			-- Loop finché non viene spostato l'ultimo task valido.
+			-- loop finché non viene spostato l'ultimo task valido.
 			when REMOVE_SHIFT_WRITE =>
 				if dp_index_reg = dp_task_count_reg then
 					next_state <= WRITE_COUNT;
