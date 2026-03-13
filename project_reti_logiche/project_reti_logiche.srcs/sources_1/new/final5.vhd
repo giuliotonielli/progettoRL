@@ -475,7 +475,7 @@ begin
 				o_mem_en   <= '1';
 				o_mem_we   <= '1';
 				o_mem_addr <= (others => '0');
-				o_mem_data <= std_logic_vector(resize(task_count_reg, 8));
+				o_mem_data <= (7 downto 6 => '0') & std_logic_vector(task_count_reg);
 
 			when others =>
 				null;
@@ -497,6 +497,7 @@ begin
 			index_reg         <= (others => '0');
 			insert_pos_reg    <= (others => '0');
 			data_reg          <= (others => '0');
+			
 		elsif rising_edge(i_clk) then
 			-- Sanitizzazione del count da RAM(0): byte non valido -> 63.
 			mem_count := unsigned(i_mem_data(5 downto 0));
