@@ -77,7 +77,7 @@ architecture Behavioral of project_reti_logiche is
 		DONE               -- Operazione terminata: DONE=1 finché START non torna a 0.
 	);
 
-	signal cur_state, next_state : STATE_TYPE := RESET;
+	signal current_state, next_state : STATE_TYPE := RESET;
 	signal state_code            : integer range 0 to 31 := 0;
 
 	signal dp_op_reg             : std_logic_vector(1 downto 0);
@@ -116,13 +116,13 @@ begin
 	process(i_clk, i_rst)
 	begin
 		if i_rst = '1' then
-			cur_state <= RESET;
+			current_state <= RESET;
 		elsif rising_edge(i_clk) then
-			cur_state <= next_state;
+			current_state <= next_state;
 		end if;
 	end process;
 
-	process(cur_state, i_start, dp_op_reg, dp_task_id_reg, dp_task_priority_reg, dp_task_count_reg, dp_index_reg, dp_insert_pos_reg, i_mem_data)
+	process(current_state, i_start, dp_op_reg, dp_task_id_reg, dp_task_priority_reg, dp_task_count_reg, dp_index_reg, dp_insert_pos_reg, i_mem_data)
 		variable mem_count : unsigned(5 downto 0);
 	begin
 
@@ -137,8 +137,8 @@ begin
 		-- Default: nessuna transizione (stay).
 		-- Ogni ramo dello switch imposta il prossimo stato solo quando serve.
 
-		next_state <= cur_state;
-		case cur_state is
+		next_state <= current_state;
+		case current_state is
 			-- Uscita immediata dal reset verso attesa operazioni.
 			when RESET =>
 				next_state <= IDLE;
@@ -207,8 +207,7 @@ begin
 			when REMOVE_HEAD_READ =>
 				next_state <= REMOVE_HEAD_HOLD;
 
-			-- Se c'era un solo elemento, non serve shift;
-			-- altrimenti parte la traslazione a sinistra.
+			-- se c'era un solo elemento in lista non serve shift, altrimenti traslazione a sinistra.
 			when REMOVE_HEAD_HOLD =>
 				if dp_task_count_reg = to_unsigned(1, 6) then
 					next_state <= WRITE_COUNT;
@@ -281,12 +280,12 @@ begin
 	-- Decodifica uscite del controller.
 	-- state_code rappresenta il micro-comando inviato al datapath,
 	-- mentre o_done implementa il protocollo START/DONE.
-	process(cur_state)
+	process(current_state)
 	begin
 		o_done <= '0';
 		state_code <= 0;
 
-		case cur_state is
+		case current_state is
 			when RESET =>
 				o_done <= '1';
 				state_code <= 0;
