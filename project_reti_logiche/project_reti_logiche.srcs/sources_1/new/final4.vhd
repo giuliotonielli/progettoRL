@@ -22,31 +22,31 @@ end project_reti_logiche;
 
 architecture Behavioral of project_reti_logiche is
 	type state_type is (
-		S_RESET,
-		S_IDLE,
-		S_READ_COUNT,
-		S_HOLD_COUNT,
-		S_INC_READ,
-		S_INC_HOLD,
-		S_INC_WRITE,
-		S_REMOVE_HEAD_READ,
-		S_REMOVE_HEAD_HOLD,
-		S_REMOVE_SHIFT_READ,
-		S_REMOVE_SHIFT_HOLD,
-		S_REMOVE_SHIFT_WRITE,
-		S_INSERT_SCAN_READ,
-		S_INSERT_SCAN_HOLD,
-		S_INSERT_SHIFT_READ,
-		S_INSERT_SHIFT_HOLD,
-		S_INSERT_SHIFT_WRITE,
-		S_INSERT_WRITE_NEW,
-		S_WRITE_COUNT,
-		S_COMPLETE,
-		S_DONE
+		RESET,
+		IDLE,
+		READ_COUNT,
+		HOLD_COUNT,
+		INC_READ,
+		INC_HOLD,
+		INC_WRITE,
+		REMOVE_HEAD_READ,
+		REMOVE_HEAD_HOLD,
+		REMOVE_SHIFT_READ,
+		REMOVE_SHIFT_HOLD,
+		REMOVE_SHIFT_WRITE,
+		INSERT_SCAN_READ,
+		INSERT_SCAN_HOLD,
+		INSERT_SHIFT_READ,
+		INSERT_SHIFT_HOLD,
+		INSERT_SHIFT_WRITE,
+		INSERT_WRITE_NEW,
+		WRITE_COUNT,
+		COMPLETE,
+		DONE
 	);
 
-	signal current_state     : state_type := S_RESET;
-	signal next_state        : state_type := S_RESET;
+	signal current_state     : state_type := RESET;
+	signal next_state        : state_type := RESET;
 	signal op_reg            : std_logic_vector(1 downto 0) := (others => '0');
 	signal task_id_reg       : std_logic_vector(5 downto 0) := (others => '0');
 	signal task_priority_reg : std_logic_vector(1 downto 0) := (others => '0');
@@ -64,9 +64,9 @@ begin
 	begin
 		o_done <= '0';
 		case current_state is
-			when S_RESET =>
+			when RESET =>
 				o_done <= '1';
-			when S_DONE =>
+			when DONE =>
 				o_done <= '1';
 			when others =>
 				null;
@@ -93,125 +93,125 @@ begin
 		next_state <= current_state;
 
 		case current_state is
-			when S_RESET =>
-				next_state <= S_IDLE;
+			when RESET =>
+				next_state <= IDLE;
 
-			when S_IDLE =>
+			when IDLE =>
 				if i_start = '1' then
-					next_state <= S_READ_COUNT;
+					next_state <= READ_COUNT;
 				end if;
 
-			when S_READ_COUNT =>
-				next_state <= S_HOLD_COUNT;
+			when READ_COUNT =>
+				next_state <= HOLD_COUNT;
 
-			when S_HOLD_COUNT =>
+			when HOLD_COUNT =>
 				case op_reg is
 					when "00" =>
 						if mem_count = to_unsigned(0, 6) then
-							next_state <= S_WRITE_COUNT;
+							next_state <= WRITE_COUNT;
 						else
-							next_state <= S_INC_READ;
+							next_state <= INC_READ;
 						end if;
 
 					when "01" =>
 						if mem_count = to_unsigned(0, 6) then
-							next_state <= S_WRITE_COUNT;
+							next_state <= WRITE_COUNT;
 						else
-							next_state <= S_REMOVE_HEAD_READ;
+							next_state <= REMOVE_HEAD_READ;
 						end if;
 
 					when "10" =>
 						if (task_id_reg /= "000000") and (mem_count /= to_unsigned(63, 6)) then
 							if mem_count = to_unsigned(0, 6) then
-								next_state <= S_INSERT_WRITE_NEW;
+								next_state <= INSERT_WRITE_NEW;
 							else
-								next_state <= S_INSERT_SCAN_READ;
+								next_state <= INSERT_SCAN_READ;
 							end if;
 						else
-							next_state <= S_WRITE_COUNT;
+							next_state <= WRITE_COUNT;
 						end if;
 
 					when others =>
-						next_state <= S_WRITE_COUNT;
+						next_state <= WRITE_COUNT;
 				end case;
 
-			when S_INC_READ =>
-				next_state <= S_INC_HOLD;
+			when INC_READ =>
+				next_state <= INC_HOLD;
 
-			when S_INC_HOLD =>
-				next_state <= S_INC_WRITE;
+			when INC_HOLD =>
+				next_state <= INC_WRITE;
 
-			when S_INC_WRITE =>
+			when INC_WRITE =>
 				if index_reg = task_count_reg then
-					next_state <= S_WRITE_COUNT;
+					next_state <= WRITE_COUNT;
 				else
-					next_state <= S_INC_READ;
+					next_state <= INC_READ;
 				end if;
 
-			when S_REMOVE_HEAD_READ =>
-				next_state <= S_REMOVE_HEAD_HOLD;
+			when REMOVE_HEAD_READ =>
+				next_state <= REMOVE_HEAD_HOLD;
 
-			when S_REMOVE_HEAD_HOLD =>
+			when REMOVE_HEAD_HOLD =>
 				if task_count_reg = to_unsigned(1, 6) then
-					next_state <= S_WRITE_COUNT;
+					next_state <= WRITE_COUNT;
 				else
-					next_state <= S_REMOVE_SHIFT_READ;
+					next_state <= REMOVE_SHIFT_READ;
 				end if;
 
-			when S_REMOVE_SHIFT_READ =>
-				next_state <= S_REMOVE_SHIFT_HOLD;
+			when REMOVE_SHIFT_READ =>
+				next_state <= REMOVE_SHIFT_HOLD;
 
-			when S_REMOVE_SHIFT_HOLD =>
-				next_state <= S_REMOVE_SHIFT_WRITE;
+			when REMOVE_SHIFT_HOLD =>
+				next_state <= REMOVE_SHIFT_WRITE;
 
-			when S_REMOVE_SHIFT_WRITE =>
+			when REMOVE_SHIFT_WRITE =>
 				if index_reg = task_count_reg then
-					next_state <= S_WRITE_COUNT;
+					next_state <= WRITE_COUNT;
 				else
-					next_state <= S_REMOVE_SHIFT_READ;
+					next_state <= REMOVE_SHIFT_READ;
 				end if;
 
-			when S_INSERT_SCAN_READ =>
-				next_state <= S_INSERT_SCAN_HOLD;
+			when INSERT_SCAN_READ =>
+				next_state <= INSERT_SCAN_HOLD;
 
-			when S_INSERT_SCAN_HOLD =>
+			when INSERT_SCAN_HOLD =>
 				if unsigned(i_mem_data(1 downto 0)) > unsigned(task_priority_reg) then
-					next_state <= S_INSERT_SHIFT_READ;
+					next_state <= INSERT_SHIFT_READ;
 				elsif index_reg = task_count_reg then
-					next_state <= S_INSERT_WRITE_NEW;
+					next_state <= INSERT_WRITE_NEW;
 				else
-					next_state <= S_INSERT_SCAN_READ;
+					next_state <= INSERT_SCAN_READ;
 				end if;
 
-			when S_INSERT_SHIFT_READ =>
-				next_state <= S_INSERT_SHIFT_HOLD;
+			when INSERT_SHIFT_READ =>
+				next_state <= INSERT_SHIFT_HOLD;
 
-			when S_INSERT_SHIFT_HOLD =>
-				next_state <= S_INSERT_SHIFT_WRITE;
+			when INSERT_SHIFT_HOLD =>
+				next_state <= INSERT_SHIFT_WRITE;
 
-			when S_INSERT_SHIFT_WRITE =>
+			when INSERT_SHIFT_WRITE =>
 				if index_reg = insert_pos_reg then
-					next_state <= S_INSERT_WRITE_NEW;
+					next_state <= INSERT_WRITE_NEW;
 				else
-					next_state <= S_INSERT_SHIFT_READ;
+					next_state <= INSERT_SHIFT_READ;
 				end if;
 
-			when S_INSERT_WRITE_NEW =>
-				next_state <= S_WRITE_COUNT;
+			when INSERT_WRITE_NEW =>
+				next_state <= WRITE_COUNT;
 
-			when S_WRITE_COUNT =>
-				next_state <= S_COMPLETE;
+			when WRITE_COUNT =>
+				next_state <= COMPLETE;
 
-			when S_COMPLETE =>
-				next_state <= S_DONE;
+			when COMPLETE =>
+				next_state <= DONE;
 
-			when S_DONE =>
+			when DONE =>
 				if i_start = '0' then
-					next_state <= S_IDLE;
+					next_state <= IDLE;
 				end if;
 
 			when others =>
-				next_state <= S_IDLE;
+				next_state <= IDLE;
 		end case;
 	end process;
 
@@ -223,21 +223,21 @@ begin
 		o_mem_data <= (others => '0');
 
 		case current_state is
-			when S_RESET =>
+			when RESET =>
 				o_mem_en   <= '1';
 				o_mem_we   <= '1';
 				o_mem_addr <= (others => '0');
 				o_mem_data <= (others => '0');
 
-			when S_READ_COUNT =>
+			when READ_COUNT =>
 				o_mem_en   <= '1';
 				o_mem_addr <= (others => '0');
 
-			when S_INC_READ =>
+			when INC_READ =>
 				o_mem_en   <= '1';
 				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
 
-			when S_INC_WRITE =>
+			when INC_WRITE =>
 				o_mem_en   <= '1';
 				o_mem_we   <= '1';
 				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
@@ -247,41 +247,41 @@ begin
 					o_mem_data <= data_reg;
 				end if;
 
-			when S_REMOVE_HEAD_READ =>
+			when REMOVE_HEAD_READ =>
 				o_mem_en   <= '1';
 				o_mem_addr <= x"0001";
 
-			when S_REMOVE_SHIFT_READ =>
+			when REMOVE_SHIFT_READ =>
 				o_mem_en   <= '1';
 				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
 
-			when S_REMOVE_SHIFT_WRITE =>
+			when REMOVE_SHIFT_WRITE =>
 				o_mem_en   <= '1';
 				o_mem_we   <= '1';
 				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg - to_unsigned(1, 6));
 				o_mem_data <= data_reg;
 
-			when S_INSERT_SCAN_READ =>
+			when INSERT_SCAN_READ =>
 				o_mem_en   <= '1';
 				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
 
-			when S_INSERT_SHIFT_READ =>
+			when INSERT_SHIFT_READ =>
 				o_mem_en   <= '1';
 				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
 
-			when S_INSERT_SHIFT_WRITE =>
+			when INSERT_SHIFT_WRITE =>
 				o_mem_en   <= '1';
 				o_mem_we   <= '1';
 				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg + to_unsigned(1, 6));
 				o_mem_data <= data_reg;
 
-			when S_INSERT_WRITE_NEW =>
+			when INSERT_WRITE_NEW =>
 				o_mem_en   <= '1';
 				o_mem_we   <= '1';
 				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(insert_pos_reg);
 				o_mem_data <= task_id_reg & task_priority_reg;
 
-			when S_WRITE_COUNT =>
+			when WRITE_COUNT =>
 				o_mem_en   <= '1';
 				o_mem_we   <= '1';
 				o_mem_addr <= (others => '0');
@@ -296,7 +296,7 @@ begin
 		variable mem_count : unsigned(5 downto 0);
 	begin
 		if i_rst = '1' then
-			current_state     <= S_RESET;
+			current_state     <= RESET;
 			op_reg            <= (others => '0');
 			task_id_reg       <= (others => '0');
 			task_priority_reg <= (others => '0');
@@ -313,14 +313,14 @@ begin
 			end if;
 
 			case current_state is
-				when S_RESET =>
+				when RESET =>
 					out_task_id_reg <= (others => '0');
 					task_count_reg  <= (others => '0');
 					index_reg       <= (others => '0');
 					insert_pos_reg  <= (others => '0');
 					data_reg        <= (others => '0');
 
-				when S_IDLE =>
+				when IDLE =>
 					if i_start = '1' then
 						op_reg            <= i_op;
 						task_id_reg       <= i_task_id;
@@ -328,7 +328,7 @@ begin
 						out_task_id_reg   <= (others => '0');
 					end if;
 
-				when S_HOLD_COUNT =>
+				when HOLD_COUNT =>
 					task_count_reg <= mem_count;
 
 					case op_reg is
@@ -356,15 +356,15 @@ begin
 							task_count_reg <= (others => '0');
 					end case;
 
-				when S_INC_HOLD =>
+				when INC_HOLD =>
 					data_reg <= i_mem_data;
 
-				when S_INC_WRITE =>
+				when INC_WRITE =>
 					if index_reg /= task_count_reg then
 						index_reg <= index_reg + to_unsigned(1, 6);
 					end if;
 
-				when S_REMOVE_HEAD_HOLD =>
+				when REMOVE_HEAD_HOLD =>
 					out_task_id_reg <= i_mem_data(7 downto 2);
 
 					if task_count_reg = to_unsigned(1, 6) then
@@ -373,17 +373,17 @@ begin
 						index_reg <= to_unsigned(2, 6);
 					end if;
 
-				when S_REMOVE_SHIFT_HOLD =>
+				when REMOVE_SHIFT_HOLD =>
 					data_reg <= i_mem_data;
 
-				when S_REMOVE_SHIFT_WRITE =>
+				when REMOVE_SHIFT_WRITE =>
 					if index_reg = task_count_reg then
 						task_count_reg <= task_count_reg - to_unsigned(1, 6);
 					else
 						index_reg <= index_reg + to_unsigned(1, 6);
 					end if;
 
-				when S_INSERT_SCAN_HOLD =>
+				when INSERT_SCAN_HOLD =>
 					if unsigned(i_mem_data(1 downto 0)) > unsigned(task_priority_reg) then
 						insert_pos_reg <= index_reg;
 						index_reg      <= task_count_reg;
@@ -391,15 +391,15 @@ begin
 						index_reg <= index_reg + to_unsigned(1, 6);
 					end if;
 
-				when S_INSERT_SHIFT_HOLD =>
+				when INSERT_SHIFT_HOLD =>
 					data_reg <= i_mem_data;
 
-				when S_INSERT_SHIFT_WRITE =>
+				when INSERT_SHIFT_WRITE =>
 					if index_reg /= insert_pos_reg then
 						index_reg <= index_reg - to_unsigned(1, 6);
 					end if;
 
-				when S_INSERT_WRITE_NEW =>
+				when INSERT_WRITE_NEW =>
 					task_count_reg <= task_count_reg + to_unsigned(1, 6);
 
 				when others =>
