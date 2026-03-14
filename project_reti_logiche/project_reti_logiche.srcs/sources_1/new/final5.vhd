@@ -503,37 +503,40 @@ begin
 			data_reg          <= (others => '0');
 
 		elsif rising_edge(i_clk) then
-			-- Sanitizzazione del count da RAM(0): byte non valido -> 63.
+
+			-- posso avere al massimo 63 task in coda
 			mem_count := unsigned(i_mem_data(5 downto 0));
 			if i_mem_data(7 downto 6) /= "00" then
-				mem_count := to_unsigned(63, 6);
+				mem_count :=to_unsigned(63,6);
 			end if;
 
 			case i_state_code is
-				-- Stato reset operativo: azzera i registri di lavoro.
+				-- stato reset: azzero i registri
 				when 0 =>
+					index_reg <= (others => '0');
 					out_task_id_reg <= (others => '0');
-					task_count_reg  <= (others => '0');
-					index_reg       <= (others => '0');
-					insert_pos_reg  <= (others => '0');
-					data_reg        <= (others => '0');
+					task_count_reg <= (others => '0');
+					data_reg <= (others => '0');
+					insert_pos_reg <= (others => '0');
 
-				-- Acquisizione ingressi all'inizio dell'operazione.
+				-- acquisizione ingressi all'inizio dell'operazione
 				when 1 =>
 					if i_start = '1' then
-						op_reg            <= i_op;
-						task_id_reg       <= i_task_id;
+						op_reg <= i_op;
+						task_id_reg <= i_task_id;
 						task_priority_reg <= i_task_priority;
-						out_task_id_reg   <= (others => '0');
+						out_task_id_reg <= (others => '0');
 					end if;
-
+				
+				-- 3 corrisponde a HOLD_COUNT
 				when 3 =>
 					task_count_reg <= mem_count;
 
 					case op_reg is
+						- metto index_reg a 1
 						when "00" =>
-							if mem_count /= to_unsigned(0, 6) then
-								index_reg <= to_unsigned(1, 6);
+							if mem_count /= to_unsigned(0,6) then
+								index_reg <= to_unsigned(1,6);
 							end if;
 
 						when "01" =>
@@ -541,54 +544,52 @@ begin
 								out_task_id_reg <= (others => '0');
 							end if;
 
-						-- Inizializzazione indici/posizione in base all'operazione.
-						when "10" =>
-							if (task_id_reg /= "000000") and (mem_count /= to_unsigned(63, 6)) then
-								if mem_count = to_unsigned(0, 6) then
-									insert_pos_reg <= to_unsigned(1, 6);
+						-- inizializzazione indici/posizione in base all'operazione.
+						when "10"=>
+							if (task_id_reg/="000000") and (mem_count/=to_unsigned(63, 6)) then
+								if mem_count = to_unsigned(0,6) then 
+									insert_pos_reg <= to_unsigned(1,6);  
 								else
-									insert_pos_reg <= mem_count + to_unsigned(1, 6);
-									index_reg      <= to_unsigned(1, 6);
+									insert_pos_reg <= mem_count +  to_unsigned(1,6); 
+									index_reg <= to_unsigned(1,6);  
 								end if;
-							end if;
+							end if; 
 
-						when others =>
-							task_count_reg <= (others => '0');
+						when others => task_count_reg<=(others => '0');   
+
 					end case;
 
-				-- Campionamento dato letto per fase di incremento priorità.
-				when 5 =>
-					data_reg <= i_mem_data;
+				-- salvo dato letto (per fase di incremento priorita)
+				when 5 =>  data_reg <= i_mem_data;
 
-				-- Avanzamento indice durante il loop di incremento.
-				when 6 =>
-					if index_reg /= task_count_reg then
-						index_reg <= index_reg + to_unsigned(1, 6);
-					end if;
+				-- index_reg+1 durante loop
+				when 6=> 
+					if index_reg /= task_count_reg then 
+						index_reg <= index_reg+to_unsigned(1, 6); 
+					end if; 
 
-				-- Salvataggio ID del task estratto e setup dello shift di remove.
-				when 8 =>
-					out_task_id_reg <= i_mem_data(7 downto 2);
-					if task_count_reg = to_unsigned(1, 6) then
-						task_count_reg <= (others => '0');
+				-- da qui OP REMOVE:
+				when 8 =>    -- REMOVE_HEAD_HOLD
+					out_task_id_reg <= i_mem_data(7 downto 2); 
+					if task_count_reg = to_unsigned(1,6) then
+						task_count_reg <= (others=>'0');
 					else
 						index_reg <= to_unsigned(2, 6);
 					end if;
 
-				-- Campionamento dato letto per shift in remove.
-				when 10 =>
-					data_reg <= i_mem_data;
+				-- campiono il dato letto per shift in remove 
+				when 10 =>   data_reg <= i_mem_data;
 
-				-- Fine shift remove: decrementa count, altrimenti continua ad avanzare.
-				when 11 =>
+				-- fine shift remove: decrementa count, altrimenti continua ad avanzare
+				when 11 =>  
 					if index_reg = task_count_reg then
-						task_count_reg <= task_count_reg - to_unsigned(1, 6);
-					else
+						task_count_reg <= task_count_reg-to_unsigned(1, 6);
+					else 
 						index_reg <= index_reg + to_unsigned(1, 6);
 					end if;
 
-				-- Scansione inserimento: trova insert_pos alla prima priorità peggiore.
-				-- Se non trova nulla, continua fino a fondo lista.
+				-- DA QUI OP INSERT
+				
 				when 13 =>
 					if unsigned(i_mem_data(1 downto 0)) > unsigned(task_priority_reg) then
 						insert_pos_reg <= index_reg;
@@ -598,23 +599,26 @@ begin
 					end if;
 
 				-- Campionamento dato durante lo shift a destra per insert.
-				when 15 =>
-					data_reg <= i_mem_data;
+				when 15 => data_reg <= i_mem_data;
 
-				-- Shift a destra: si torna indietro fino alla insert_pos.
+				-- torna indietro fino alla insert_pos (per poi scriverci)
 				when 16 =>
-					if index_reg /= insert_pos_reg then
-						index_reg <= index_reg - to_unsigned(1, 6);
+					if index_reg /= insert_pos_reg then 
+						index_reg <= index_reg-to_unsigned(1, 6);
 					end if;
 
-				-- Dopo scrittura nuovo task, aumenta il conteggio.
-				when 17 =>
-					task_count_reg <= task_count_reg + to_unsigned(1, 6);
+				-- Dopo scrittura nuovo task, aumenta il conteggio: 
+				when 17 =>   task_count_reg <= task_count_reg+to_unsigned(1, 6);
 
 				when others =>
-					null;
+					null; 
 			end case;
-		end if;
+		end if; 
+
 	end process;
-end Behavioral;
+end Behavioral; 
+
+
+
+
 
