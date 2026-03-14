@@ -2,8 +2,7 @@ library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 use IEEE.NUMERIC_STD.ALL;
 
--- Top-level del progetto:
--- questo blocco contiene il controller (FSM) che coordina l'operazione richiesta
+-- Questo blocco contiene il controller (FSM) che coordina l'operazione richiesta
 -- e pilota un datapath separato che gestisce registri e interfaccia RAM.
 entity project_reti_logiche is
 	port (
@@ -24,8 +23,8 @@ entity project_reti_logiche is
 end project_reti_logiche;
 
 architecture Behavioral of project_reti_logiche is
-	-- Componente datapath: esegue le micro-operazioni su RAM e registri,
-	-- mentre il controller decide la sequenza degli stati.
+	-- Componente datapath: esegue le micro-operazioni su RAM e registri,mentre il controller decide la sequenza degli stati.
+	
 	component datapath is
 		port (
 			i_clk               : in std_logic;
@@ -50,35 +49,35 @@ architecture Behavioral of project_reti_logiche is
 		);
 	end component;
 
-	-- Elenco degli stati della FSM del controller.
-	-- Le operazioni sono spezzate in passi read/hold/write per allinearsi
-	-- alla RAM sincrona e mantenere il comportamento deterministico.
+	-- Elenco degli stati della FSM del controller.Dividiamo le operazioni in passi read/hold/write per allinearsi
+	-- alla RAM sincrona e mantenere il comportamento deterministico
+	
 	type STATE_TYPE is (
-		RESET,             -- Stato di reset: inizializza la lista come vuota.
-		IDLE,              -- Stato di attesa: aspetta START=1 per avviare un'operazione.
-		READ_COUNT,        -- Richiede la lettura di RAM(0), cioè il numero di task.
+		RESET,             -- Stato di reset.Qui inizializziamo la lista come vuota.
+		IDLE,              -- Stato di attesa.Si aspetta START=1 per iniziare un'operazione.
+		READ_COUNT,        -- Richiede la lettura della cella 0 della RAM, cioè del numero di task(count).
 		HOLD_COUNT,        -- Usa il count letto per scegliere il ramo operativo (OP).
 
-		INC_READ,          -- Legge il task corrente durante OP=00 (incremento priorità).
+		INC_READ,          -- Legge il task corrente durante OP=00 (incremento priorità senza modifica ordine lista).
 		INC_HOLD,          -- Campiona il dato letto in INC_READ nel registro interno.
 		INC_WRITE,         -- Riscrive il task con priorità incrementata (saturata a 3).
 
 		REMOVE_HEAD_READ,  -- Legge il primo task (RAM(1)) per OP=01.
-		REMOVE_HEAD_HOLD,  -- Acquisisce ID estratto e decide se avviare lo shift.
-		REMOVE_SHIFT_READ, -- Legge l'elemento successivo da traslare a sinistra.
-		REMOVE_SHIFT_HOLD, -- Campiona l'elemento letto per la fase di scrittura.
+		REMOVE_HEAD_HOLD,  -- Acquisisce ID letto e decide se avviare lo shift.
+		REMOVE_SHIFT_READ, -- Legge l'elemento successivo da spostare a sinistra.
+		REMOVE_SHIFT_HOLD, -- Campiona l'elemento letto per la scrittura.
 		REMOVE_SHIFT_WRITE,-- Scrive l'elemento nella posizione precedente (shift left).
 
 		INSERT_SCAN_READ,  -- Legge un task durante la scansione per OP=10.
-		INSERT_SCAN_HOLD,  -- Confronta priorità e determina la posizione di inserimento.
-		INSERT_SHIFT_READ, -- Legge l'elemento da spostare a destra per fare spazio.
+		INSERT_SCAN_HOLD,  -- Confronta le priorità e determina la posizione di inserimento del task.
+		INSERT_SHIFT_READ, -- Legge l'elemento da spostare a destra per far spazio.
 		INSERT_SHIFT_HOLD, -- Campiona l'elemento da spostare durante lo shift right.
-		INSERT_SHIFT_WRITE,-- Scrive l'elemento una posizione più a destra.
+		INSERT_SHIFT_WRITE,-- Scrive l'elemento più a destra di una posizione.
 		INSERT_WRITE_NEW,  -- Scrive il nuovo task nella posizione di inserimento trovata.
 		
-		WRITE_COUNT,       -- Aggiorna RAM(0) con il nuovo numero di task.
-		COMPLETE,          -- Stato ponte di chiusura prima di alzare DONE.
-		DONE               -- Operazione terminata: DONE=1 finché START non torna a 0.
+		WRITE_COUNT,       -- Aggiorna RAM(0) con il nuovo numero di task(nuovo count).
+		COMPLETE,          -- Stato intermedio di chiusura prima di alzare DONE.
+		DONE               -- Operazione terminata: DONE=1 finché START non torna a 0(da specifica).
 	);
 
 	signal current_state, next_state : STATE_TYPE := RESET;
@@ -91,7 +90,9 @@ architecture Behavioral of project_reti_logiche is
 	signal dp_index_reg          : unsigned(5 downto 0);
 	signal dp_insert_pos_reg     : unsigned(5 downto 0);
 begin
-	-- Istanza unica del datapath collegata al controller.
+	
+	-- istanza del datapath collegata al controller(FSM) 
+	
 	DATAPATH0 : datapath
 		port map (
 			i_clk               => i_clk,
@@ -115,8 +116,8 @@ begin
 			o_insert_pos_reg    => dp_insert_pos_reg
 		);
 
-	-- Registro di stato: reset asincrono verso RESET,
-	-- altrimenti avanzamento della FSM sul fronte di salita.
+	-- registro di stato.con un reset asincrono la FSM torna in RESET, senza invece, procede verso lo stato successivo sul fronte di salita
+		
 	process(i_clk, i_rst)
 	begin
 		if i_rst = '1' then
@@ -130,33 +131,36 @@ begin
 		variable mem_count : unsigned(5 downto 0);
 	begin
 
-		-- Decodifica del count letto in RAM(0).
-		-- Se il byte non è nel formato previsto (bit alti diversi da 00),
-		-- il valore viene saturato a 63 per evitare scenari non definiti.
+		-- Decodifico il count letto in RAM(0) .Leggo 8 bit, ma count max = 63(ne servono 6),quindi i 2 bit più alti devono sempre essere a 00, se non lo sono li impongo tali per 
+		-- saturare a 63 che è appunto il MAX count.
+		
 		mem_count := unsigned(i_mem_data(5 downto 0));
 		if i_mem_data(7 downto 6) /= "00" then
 			mem_count := to_unsigned(63, 6);
 		end if;
 
-		-- Default: nessuna transizione (stay).
-		-- Ogni ramo dello switch imposta il prossimo stato solo quando serve.
+		-- per default se non ho transizioni rimango nel current.se ho transizione invece il prossimo stato viene deciso dai vari case dello switch case
+		
 
-		next_state <= current_state;
+		next_state <= current_state;  
+
 		case current_state is
-			-- Uscita immediata dal reset verso attesa operazioni.
-			when RESET =>
+			
+			when RESET =>           --se sono in RESET il prossimo stato è IDLE dove attendo START
 				next_state <= IDLE;
 
-			-- Handshake: si inizia solo con START alto.
-			when IDLE =>
+			
+			when IDLE =>            --se ricevo START alto procedo verso il prossimo stato READ_COUNT(altrimenti di default rimango in IDLE)
 				if i_start = '1' then
 					next_state <= READ_COUNT;
 				end if;
 
-			-- Lettura del numero task (indirizzo 0).
-			when READ_COUNT =>
+			
+			when READ_COUNT =>      --leggo il count , cioè RAM(0) 
 				next_state <= HOLD_COUNT;
 
+		    --I case soprastanti sono comuni a tutte le operazioni. Nelle prossime righe ognuno dei case si riferisce ad un OP.
+			--OP = 
 			-- Dispatcher dell'operazione:
 			-- 00 incremento priorità, 01 rimozione testa,
 			-- 10 inserimento ordinato, others clear/nessuna azione dati.
