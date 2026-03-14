@@ -161,7 +161,7 @@ begin
 				next_state <= HOLD_COUNT;
 
 		    --I case soprastanti sono comuni a tutte le operazioni. Nelle prossime righe ognuno dei case si riferisce ad un OP.
-			--OP = 00 incremento priorità. OP =01 rimozione testa. OP= 10 inserimento ordinato . OP = 11 clear lista(non agisco sui dati)
+			--OP = 00 incremento priorità. OP =01 rimozione testa. OP= 10 inserimento ordinato . OP = 11clear lista(non agisco sui dati, metto in others)
 			
 			when HOLD_COUNT =>
 				case dp_op_reg is
@@ -209,7 +209,7 @@ begin
 					next_state <= INC_READ;
 				end if;
 
-			-- Rimozione testa: lettura RAM(1) per ottenere ID da esporre.
+			-- Rimozione testa. leggo RAM(1) per avere l'ID da usare.
 			when REMOVE_HEAD_READ =>
 				next_state <= REMOVE_HEAD_HOLD;
 
@@ -221,7 +221,7 @@ begin
 					next_state <= REMOVE_SHIFT_READ;
 				end if;
 
-			-- Shift per remove: read elemento i, poi write in i-1.
+			-- Shift per remove. leggo elemento i, poi scrivo in i-1.
 			when REMOVE_SHIFT_READ =>
 				next_state <= REMOVE_SHIFT_HOLD;
 
