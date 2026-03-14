@@ -535,7 +535,7 @@ begin
 					task_count_reg <= mem_count;
 
 					case op_reg is
-						- metto index_reg a 1
+						-- metto index_reg a 1
 						when "00" =>
 							if mem_count /= to_unsigned(0,6) then
 								index_reg <= to_unsigned(1,6);
