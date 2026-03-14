@@ -491,48 +491,70 @@ when 13 =>
 
 \subsection{Testbench Fornito}
 
-Il testbench ufficiale verifica le quattro operazioni nelle condizioni
-nominali, incluse le sequenze di operazioni concatenate (più cicli
-\texttt{START/DONE} consecutivi senza reset intermedio). Per ogni
-simulazione sono stati verificati i seguenti aspetti:
+Il testbench fornito dai docenti esegue una sequenza di 9 operazioni
+consecutive senza reset intermedio, verificando dopo ogni passo il contenuto
+della RAM e, dove applicabile, il valore di \texttt{o\_task\_id}. La sequenza
+è la seguente:
 
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{clp{8cm}}
+\toprule
+\textbf{Step} & \textbf{Operazione} & \textbf{Stato atteso della RAM} \\
+\midrule
+0 & Inserimento (ID=1, pri=1) & \texttt{[01, 05]} \\
+1 & Svuotamento lista (OP=11) & \texttt{[00]} \\
+2 & Inserimento (ID=1, pri=1) & \texttt{[01, 05]} \\
+3 & Inserimento (ID=2, pri=1) -- in coda a parità di priorità & \texttt{[02, 05, 09]} \\
+4 & Inserimento (ID=3, pri=2) -- in fondo alla lista & \texttt{[03, 05, 09, 0E]} \\
+5 & Inserimento (ID=4, pri=0) -- in testa alla lista & \texttt{[04, 10, 05, 09, 0E]} \\
+6 & Rimozione testa (OP=01) -- restituisce ID=4 & \texttt{[03, 05, 09, 0E]} \\
+7 & Incremento priorità (OP=00) -- saturazione su pri=3 & \texttt{[03, 06, 0A, 0F]} \\
+8 & Incremento priorità (OP=00) -- saturazione su pri=3 & \texttt{[03, 07, 0B, 0F]} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Il testbench verifica automaticamente dopo ogni step:
 \begin{itemize}
-    \item corretto comportamento del protocollo \texttt{START/DONE}:
-          \texttt{o\_done} si alza solo al termine dell'operazione e resta
-          alto fino a quando \texttt{i\_start} non scende;
-    \item correttezza del contenuto della RAM dopo ogni operazione;
-    \item correttezza di \texttt{o\_task\_id} dopo una rimozione (OP=01).
+    \item che il contenuto della RAM corrisponda ai valori attesi (byte per byte);
+    \item che \texttt{o\_task\_id} restituisca correttamente l'ID del task rimosso
+          allo step 6 (ID = 4);
+    \item che dopo il reset iniziale RAM(0) sia posta a 0 e \texttt{o\_done}
+          segnali correttamente il completamento.
 \end{itemize}
+
+\noindent La simulazione si conclude con il messaggio \texttt{TEST PASSATO (EXAMPLE)}.
 
 \subsection{Casi di Test Aggiuntivi}
 
-Oltre al testbench ufficiale, sono stati predisposti casi limite specifici:
+Oltre a questo primo testbench, abbiamo realizzato e verificato ulteriori
+test per coprire i casi limite più significativi:
 
 \begin{itemize}
-    \item \textbf{Lista vuota + OP=00/01}: il modulo deve completare
-          l'operazione senza accedere a indirizzi non validi e lasciare
-          il contatore invariato (0).
-    \item \textbf{Lista vuota + OP=01}: \texttt{o\_task\_id} deve valere 0.
-    \item \textbf{Lista piena (63 task) + OP=10}: l'inserimento deve essere
-          ignorato senza corrompere il contatore.
-    \item \textbf{Inserimento con ID=0}: l'operazione deve essere ignorata.
-    \item \textbf{OP=10 con lista vuota}: il nuovo task viene scritto
-          direttamente in RAM(1) senza fase di scansione.
-    \item \textbf{Inserimento in testa} (priorità più alta tra tutti):
-          nessun task precede il nuovo, la ricerca si ferma al primo elemento.
-    \item \textbf{Inserimento in coda} (priorità più bassa tra tutti):
-          la scansione percorre l'intera lista prima di scrivere.
-    \item \textbf{OP=00 con priorità tutti a 3}: nessun byte deve cambiare
-          (saturazione corretta).
-    \item \textbf{OP=01 su lista con un solo elemento}: lo shift non deve
-          essere eseguito e il contatore deve diventare 0.
-    \item \textbf{Reset durante un'operazione}: il modulo deve tornare in
-          \texttt{RESET} immediatamente e reinizializzare la RAM(0) a 0.
-    \item \textbf{OP=11}: RAM(0) deve essere posta a 0; gli altri indirizzi
-          rimangono invariati.
-    \item \textbf{Valore anomalo in RAM(0)} (\texttt{[7:6] $\neq$ 00}):
-          il contatore deve essere saturato a 63.
+    \item \textbf{Inserimento in mezzo alla lista}: viene inserito un task con
+          priorità intermedia tra due task già presenti; il modulo deve individuare
+          la posizione corretta, spostare i task successivi di una posizione e
+          scrivere il nuovo elemento senza alterare l'ordine degli altri.
+    \item \textbf{OP=01 e OP=00 su lista vuota}: il modulo deve completare
+          l'operazione senza accedere a indirizzi non validi, lasciando il
+          contatore invariato a 0. Nel caso di OP=01, \texttt{o\_task\_id}
+          deve valere 0.
+    \item \textbf{Inserimento su lista piena (63 task)}: se la lista contiene
+          già 63 elementi, OP=10 deve essere ignorata e il contatore deve
+          rimanere invariato.
+    \item \textbf{OP=00 con tutte le priorità già a 3}: nessun byte della RAM
+          deve cambiare, verificando così il corretto funzionamento della
+          saturazione quando non c'è nulla da incrementare.
+    \item \textbf{Inserimento con ID non valido (ID=0)}: l'operazione deve
+          essere ignorata senza modificare la lista né il contatore.
+    \item \textbf{Rimozioni successive fino a lista vuota}: si eseguono più
+          operazioni OP=01 consecutive; il modulo deve decrementare correttamente
+          il contatore a ogni passo e, quando la lista è già vuota, comportarsi
+          come nel caso lista vuota descritto sopra.
 \end{itemize}
+
+\noindent Tutti i test aggiuntivi hanno prodotto i risultati attesi.
 
 \subsection{Risultati}
 
@@ -550,11 +572,12 @@ hanno prodotto risultati corretti. In particolare:
 \end{itemize}
 
 % -------------------------------------------------------
+
 \section{Sintesi}
 
 \subsection{Report di Utilizzo delle Risorse}
 
-La sintesi è stata eseguita con Vivado su target FPGA \textbf{xc7a200tfbg484-1}
+La sintesi è stata eseguita con Vivado 2016.4 su target FPGA \textbf{xc7a200tfbg484-1}
 (Artix-7), che corrisponde alla scheda di riferimento del corso.
 
 \begin{center}
