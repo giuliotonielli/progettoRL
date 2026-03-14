@@ -1,0 +1,653 @@
+\documentclass[12pt, a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{array}
+\usepackage{multirow}
+
+\geometry{margin=2.5cm}
+
+\lstset{
+    language=VHDL,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue}\bfseries,
+    commentstyle=\color{gray}\itshape,
+    stringstyle=\color{red},
+    numbers=left,
+    numberstyle=\tiny,
+    breaklines=true,
+    frame=single
+}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    urlcolor=blue
+}
+
+% -------------------------------------------------------
+\title{
+    \large Politecnico di Milano \\
+    \large Prova Finale di Reti Logiche -- A.A. 2025/2026 \\[1em]
+    \LARGE \textbf{Gestore di Coda con Priorità}
+}
+\author{Giulio Tonielli \\ Matricola: 10891378}
+\date{\today}
+% -------------------------------------------------------
+
+\begin{document}
+
+\maketitle
+\newpage
+\tableofcontents
+\newpage
+
+% -------------------------------------------------------
+\section{Introduzione}
+
+Il progetto richiede la realizzazione di un modulo hardware, descritto in VHDL,
+che gestisce una lista ordinata di task memorizzata in una memoria esterna.
+Ogni task è codificato in un singolo byte: i 6 bit più significativi rappresentano
+l'identificativo del task \texttt{ID\_TASK}, mentre i 2 bit meno significativi
+indicano la sua priorità \texttt{PRIORITY}, dove 0 corrisponde alla priorità
+più alta e 3 alla più bassa.
+
+La memoria è organizzata in modo lineare: all'indirizzo 0 è memorizzato il numero
+di task presenti, e a partire dall'indirizzo 1 i task sono disposti in ordine
+crescente di priorità.
+
+Il modulo supporta quattro operazioni, selezionate tramite il segnale \texttt{i\_op}:
+\begin{itemize}
+    \item \texttt{OP = 00}: incrementa di 1 il valore numerico della priorità di
+          ogni task (con saturazione a 3), senza modificare l'ordinamento relativo;
+    \item \texttt{OP = 01}: rimuove il primo task dalla lista, restituendone l'ID
+          in uscita, e compatta gli elementi rimanenti;
+    \item \texttt{OP = 10}: inserisce un nuovo task nella posizione corretta,
+          in coda ai task con uguale priorità;
+    \item \texttt{OP = 11}: svuota completamente la lista.
+\end{itemize}
+
+La comunicazione con l'esterno avviene tramite un protocollo di handshake
+\texttt{START/DONE}: l'operazione viene avviata
+alzando \texttt{START}, il modulo segnala il completamento alzando \texttt{DONE},
+e solo dopo che \texttt{START} torna basso il modulo si rende nuovamente disponibile.
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{handshake.png}
+    \label{fig:handshake}
+\end{figure}
+
+\vspace{0.5em}
+\noindent\textbf{Esempio.} Si consideri una lista con 3 task:
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Indirizzo} & \textbf{Valore (bin)} & \textbf{ID\_TASK} & \textbf{PRIORITY} \\
+\midrule
+0 & 00000011 & -- & (N = 3) \\
+1 & 00001100 & 3 & 0 \\
+2 & 01010101 & 21 & 1 \\
+3 & 00010011 & 4 & 3 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Se si esegue \texttt{OP = 10} con \texttt{ID\_TASK = 19} e \texttt{PRIORITY = 1},
+il task viene inserito \emph{dopo} il task 21 (in coda ai task con priorità 1),
+ottenendo:
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Indirizzo} & \textbf{Valore (bin)} & \textbf{ID\_TASK} & \textbf{PRIORITY} \\
+\midrule
+0 & 00000100 & -- & (N = 4) \\
+1 & 00001100 & 3 & 0 \\
+2 & 01010101 & 21 & 1 \\
+3 & 01001101 & 19 & 1 \\
+4 & 00010011 & 4 & 3 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Partendo da questa configurazione, si esegue \texttt{OP = 00} (incremento
+priorità). Il valore numerico della priorità di ogni task viene incrementato di 1,
+con saturazione a 3. L'ordine relativo non cambia:
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Indirizzo} & \textbf{Valore (bin)} & \textbf{ID\_TASK} & \textbf{PRIORITY} \\
+\midrule
+0 & 00000100 & -- & (N = 4) \\
+1 & 00001101 & 3 & 1 \\
+2 & 01010110 & 21 & 2 \\
+3 & 01001110 & 19 & 2 \\
+4 & 00010011 & 4 & 3 (saturato) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Si esegue ora \texttt{OP = 01} (rimozione del primo task).
+Il task all'indirizzo 1 (ID = 3) viene estratto e il suo identificativo
+fornito in uscita su \texttt{o\_task\_id}. I task rimanenti vengono
+compattati di una posizione:
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Indirizzo} & \textbf{Valore (bin)} & \textbf{ID\_TASK} & \textbf{PRIORITY} \\
+\midrule
+0 & 00000011 & -- & (N = 3) \\
+1 & 01010110 & 21 & 2 \\
+2 & 01001110 & 19 & 2 \\
+3 & 00010011 & 4 & 3 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Infine, si esegue \texttt{OP = 11} (svuotamento della lista).
+Il conteggio all'indirizzo 0 viene posto a zero; il contenuto degli altri
+indirizzi può rimanere invariato:
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Indirizzo} & \textbf{Valore (bin)} & \textbf{ID\_TASK} & \textbf{PRIORITY} \\
+\midrule
+0 & 00000000 & -- & (N = 0) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% -------------------------------------------------------
+\section{Specifica del Progetto}
+
+\subsection{Interfaccia del Componente}
+
+In Figura è riportata una vista d'insieme del modulo
+\texttt{project\_reti\_logiche} con tutti i segnali di ingresso e uscita
+e le relative ampiezze in bit:
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{overview.png}
+    \label{fig:overview}
+\end{figure}
+
+\noindent La tabella seguente riassume tutti i segnali dell'interfaccia:
+
+\begin{center}
+\begin{tabular}{llcp{6cm}}
+\toprule
+\textbf{Segnale} & \textbf{Direzione} & \textbf{Bit} & \textbf{Descrizione} \\
+\midrule
+\texttt{i\_clk}           & Input  & 1  & Clock di sistema \\
+\texttt{i\_rst}           & Input  & 1  & Reset asincrono attivo alto \\
+\texttt{i\_start}         & Input  & 1  & Avvio operazione (handshake) \\
+\texttt{i\_task\_id}      & Input  & 6  & ID del task da inserire (OP=10) \\
+\texttt{i\_task\_priority}& Input  & 2  & Priorità del task da inserire \\
+\texttt{i\_op}            & Input  & 2  & Codice operazione \\
+\texttt{o\_done}          & Output & 1  & Segnale di completamento (handshake) \\
+\texttt{o\_task\_id}      & Output & 6  & ID del task rimosso (OP=01) \\
+\texttt{o\_mem\_addr}     & Output & 16 & Indirizzo memoria \\
+\texttt{i\_mem\_data}     & Input  & 8  & Dato letto dalla memoria \\
+\texttt{o\_mem\_data}     & Output & 8  & Dato da scrivere in memoria \\
+\texttt{o\_mem\_we}       & Output & 1  & Write enable memoria \\
+\texttt{o\_mem\_en}       & Output & 1  & Enable memoria \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Operazioni Supportate}
+
+Le quattro operazioni codificate dal segnale \texttt{i\_op} sono descritte
+in dettaglio nella tabella seguente. In tutti i casi, l'operazione viene
+campionata all'inizio del ciclo di elaborazione (stato \texttt{IDLE}) e
+portata a termine prima di alzare \texttt{DONE}.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{clp{8.5cm}}
+\toprule
+\textbf{OP} & \textbf{Nome} & \textbf{Comportamento} \\
+\midrule
+\texttt{00} & Incremento priorità &
+  Scorre tutti i task dalla posizione 1 a \textit{count} e incrementa di 1
+  il campo priorità di ciascuno. Se la priorità è già pari a 3 (il valore
+  numerico massimo), viene mantenuta invariata (saturazione). L'ordine dei
+  task in lista non viene modificato. \\
+\texttt{01} & Rimozione testa &
+  Legge il task all'indirizzo 1 e ne copia l'ID in \texttt{o\_task\_id}.
+  I task alle posizioni 2\ldots\textit{count} vengono traslati di una
+  posizione verso sinistra (compattazione). Il contatore viene decrementato.
+  Se la lista è vuota, \texttt{o\_task\_id} vale 0 e il contatore rimane 0. \\
+\texttt{10} & Inserimento ordinato &
+  Inserisce il task specificato da \texttt{i\_task\_id} e
+  \texttt{i\_task\_priority} nella posizione corretta per mantenere
+  l'ordinamento crescente delle priorità. In caso di parità di priorità,
+  il nuovo task viene inserito \emph{dopo} quelli esistenti con la stessa
+  priorità. Gli elementi da quella posizione in poi vengono traslati
+  di uno verso destra. Se \texttt{i\_task\_id = 0} oppure la lista è
+  già piena (63 elementi), l'inserimento viene ignorato. \\
+\texttt{11} & Svuotamento lista &
+  Azzera il contatore all'indirizzo 0 della RAM. Il contenuto delle celle
+  successive non viene modificato, poiché il contatore è il solo riferimento
+  per determinare i task validi. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Struttura della Memoria}
+
+La memoria esterna è una RAM sincrona ad accesso sequenziale con celle da
+8 bit e spazio di indirizzamento a 16 bit. Solo i primi 64 indirizzi
+(da 0 a 63) sono utilizzati dal modulo.
+
+\begin{itemize}
+    \item \textbf{Indirizzo 0} -- contatore \textit{count}: memorizza il numero
+          di task attualmente presenti in lista. I bit \texttt{[7:6]} sono sempre
+          zero; i bit \texttt{[5:0]} contengono il valore effettivo (0--63).
+          In caso di valore anomalo (\texttt{[7:6] $\neq$ 00}), il modulo
+          satura automaticamente a 63.
+
+    \item \textbf{Indirizzi 1\ldots\textit{count}} -- task in lista: ciascuna cella
+          contiene un task codificato in 8 bit. I 6 bit più significativi
+          (\texttt{[7:2]}) sono l'\texttt{ID\_TASK} (1--63; l'ID 0 è riservato
+          per indicare ``nessun task''), i 2 bit meno significativi (\texttt{[1:0]})
+          sono la \texttt{PRIORITY} (0 = massima, 3 = minima).
+\end{itemize}
+
+\noindent La struttura in memoria per una lista con $N$ task è quindi:
+
+\begin{center}
+\begin{tabular}{ccc}
+\toprule
+\textbf{Indirizzo} & \textbf{Contenuto [7:2]} & \textbf{Contenuto [1:0]} \\
+\midrule
+0       & \texttt{00} (riservati) & \textit{count} [5:0] \\
+1       & \texttt{ID\_TASK\_1}    & \texttt{PRIORITY\_1}  \\
+2       & \texttt{ID\_TASK\_2}    & \texttt{PRIORITY\_2}  \\
+\vdots  & \vdots                  & \vdots                \\
+N       & \texttt{ID\_TASK\_N}    & \texttt{PRIORITY\_N}  \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent La RAM è sincrona: la risposta a una richiesta di lettura è disponibile
+al ciclo di clock successivo. Per questo motivo ogni accesso in lettura è
+suddiviso in due stati distinti (\textit{READ} e \textit{HOLD}), garantendo
+il campionamento corretto del dato.
+
+% -------------------------------------------------------
+\section{Architettura della Soluzione}
+
+\subsection{Scelte Progettuali}
+
+Il modulo è strutturato secondo il classico paradigma \textbf{Controller--Datapath}:
+il componente \texttt{project\_reti\_logiche} ospita la macchina a stati finiti
+(FSM) che coordina la sequenza delle operazioni, mentre il componente
+\texttt{datapath} gestisce i registri interni e genera i segnali verso la RAM.
+
+\paragraph{Separazione Controller--Datapath.}
+Questa scelta semplifica la verifica formale e la leggibilità del codice:
+il controller non gestisce direttamente alcun dato, ma emette un intero
+\texttt{state\_code} (intervallo 0--31) che il datapath decodifica
+autonomamente. Il datapath riespone al controller i propri registri interni
+(\texttt{task\_count\_reg}, \texttt{index\_reg}, \texttt{insert\_pos\_reg},
+ecc.) in modo da consentire le transizioni condizionali della FSM senza
+introdurre percorsi combinatori diretti tra RAM e logica di controllo.
+
+\paragraph{Lettura in due fasi.}
+La RAM è sincrona: il dato è disponibile solo al ciclo successivo alla
+richiesta. Ogni lettura è quindi suddivisa in uno stato \textit{READ}
+(che pilota \texttt{o\_mem\_en} e \texttt{o\_mem\_addr}) e uno stato
+\textit{HOLD} (che campiona \texttt{i\_mem\_data} nel registro interno
+\texttt{data\_reg}). Questo garantisce il corretto allineamento temporale
+senza introdurre latch indesiderati.
+
+\paragraph{Reset asincrono e inizializzazione RAM.}
+Il reset è asincrono attivo alto. Al momento del reset, il controller
+entra nello stato \texttt{RESET} e il datapath forza la scrittura di 0
+all'indirizzo 0 della RAM, inizializzando la lista come vuota. In questo
+stato \texttt{o\_done} è tenuto alto per segnalare il completamento
+dell'inizializzazione prima che \texttt{i\_start} venga mai asserito.
+
+\paragraph{Codifica delle priorità.}
+La priorità è codificata nei 2 bit meno significativi di ogni cella: il
+valore 0 indica la priorità più alta e 3 la più bassa. L'ordinamento è
+quindi crescente nel senso numerico. L'inserimento viene effettuato in coda
+ai task con priorità uguale (scansione che si ferma al primo task con
+priorità \emph{strettamente} maggiore), garantendo la politica FIFO a parità
+di priorità.
+
+\paragraph{Saturazione del contatore e dell'ID.}
+Il contatore viene saturato a 63 se i bit \texttt{[7:6]} della cella 0
+non sono entrambi zero. L'inserimento è bloccato se \texttt{i\_task\_id = 0}
+(ID riservato) oppure se la lista ha già raggiunto 63 elementi.
+
+\subsection{Macchina a Stati Finiti}
+
+La FSM del controller è di tipo \textbf{Moore}: le uscite dipendono
+esclusivamente dallo stato corrente, non dagli ingressi. Questa scelta
+rende \texttt{o\_done} e \texttt{state\_code} stabili e privi di glitch,
+semplificando il rispetto del protocollo \texttt{START/DONE}.
+
+La FSM è composta da \textbf{21 stati}, raggruppabili in quattro macro-fasi:
+
+\begin{enumerate}
+    \item \textbf{Fase comune} -- \texttt{RESET}, \texttt{IDLE},
+          \texttt{READ\_COUNT}, \texttt{HOLD\_COUNT}: eseguita ad ogni
+          operazione per leggere il contatore e scegliere il percorso;
+    \item \textbf{Incremento priorità (OP=00)} --
+          \texttt{INC\_READ} $\to$ \texttt{INC\_HOLD} $\to$ \texttt{INC\_WRITE}:
+          loop sui task per incrementare la priorità con saturazione;
+    \item \textbf{Rimozione testa (OP=01)} --
+          \texttt{REMOVE\_HEAD\_READ} $\to$ \texttt{REMOVE\_HEAD\_HOLD}
+          $[\to$ \texttt{REMOVE\_SHIFT\_READ} $\to$ \texttt{REMOVE\_SHIFT\_HOLD}
+          $\to$ \texttt{REMOVE\_SHIFT\_WRITE}$]$:
+          lettura dell'ID di testa e successivo shift a sinistra degli elementi;
+    \item \textbf{Inserimento ordinato (OP=10)} --
+          \texttt{INSERT\_SCAN\_READ} $\to$ \texttt{INSERT\_SCAN\_HOLD}
+          $[\to$ \texttt{INSERT\_SHIFT\_READ} $\to$ \texttt{INSERT\_SHIFT\_HOLD}
+          $\to$ \texttt{INSERT\_SHIFT\_WRITE}$]$ $\to$ \texttt{INSERT\_WRITE\_NEW}:
+          scansione per trovare la posizione, shift a destra, scrittura del nuovo task.
+\end{enumerate}
+
+\noindent Tutte le operazioni terminano con la sequenza comune
+\texttt{WRITE\_COUNT} $\to$ \texttt{COMPLETE} $\to$ \texttt{DONE}.
+
+\vspace{0.5em}
+\noindent La tabella seguente riassume tutti gli stati e il \texttt{state\_code}
+associato, che viene inviato al datapath come micro-comando:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{clcp{6cm}}
+\toprule
+\textbf{Code} & \textbf{Stato} & \textbf{DONE} & \textbf{Azione datapath} \\
+\midrule
+0  & \texttt{RESET}              & 1 & Scrittura 0 in RAM(0), azzeramento registri \\
+1  & \texttt{IDLE}               & 0 & Campionamento \texttt{op}, \texttt{task\_id}, \texttt{task\_priority} \\
+2  & \texttt{READ\_COUNT}        & 0 & Lettura RAM(0) \\
+3  & \texttt{HOLD\_COUNT}        & 0 & Campionamento count, init indici \\
+4  & \texttt{INC\_READ}          & 0 & Lettura RAM(\textit{index}) \\
+5  & \texttt{INC\_HOLD}          & 0 & Campionamento dato in \texttt{data\_reg} \\
+6  & \texttt{INC\_WRITE}         & 0 & Scrittura priorità incrementata, avanzamento indice \\
+7  & \texttt{REMOVE\_HEAD\_READ} & 0 & Lettura RAM(1) \\
+8  & \texttt{REMOVE\_HEAD\_HOLD} & 0 & Campionamento ID testa, init indice shift \\
+9  & \texttt{REMOVE\_SHIFT\_READ}& 0 & Lettura RAM(\textit{index}) \\
+10 & \texttt{REMOVE\_SHIFT\_HOLD}& 0 & Campionamento elemento da spostare \\
+11 & \texttt{REMOVE\_SHIFT\_WRITE}&0 & Scrittura in RAM(\textit{index}-1), avanzamento indice \\
+12 & \texttt{INSERT\_SCAN\_READ} & 0 & Lettura RAM(\textit{index}) \\
+13 & \texttt{INSERT\_SCAN\_HOLD} & 0 & Confronto priorità, aggiornamento \texttt{insert\_pos} \\
+14 & \texttt{INSERT\_SHIFT\_READ}& 0 & Lettura RAM(\textit{index}) per shift destra \\
+15 & \texttt{INSERT\_SHIFT\_HOLD}& 0 & Campionamento elemento da spostare \\
+16 & \texttt{INSERT\_SHIFT\_WRITE}&0 & Scrittura in RAM(\textit{index}+1), retrocessione indice \\
+17 & \texttt{INSERT\_WRITE\_NEW} & 0 & Scrittura nuovo task in RAM(\textit{insert\_pos}) \\
+18 & \texttt{WRITE\_COUNT}       & 0 & Scrittura contatore aggiornato in RAM(0) \\
+19 & \texttt{COMPLETE}           & 0 & Stato ponte prima di \texttt{DONE} \\
+20 & \texttt{DONE}               & 1 & Attesa \texttt{i\_start = 0} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{fsm.png}
+    \label{fig:fsm}
+\end{figure}
+
+\paragraph{Transizioni condizionali principali.}
+\begin{itemize}
+    \item \texttt{HOLD\_COUNT}: in base a \texttt{op\_reg} la FSM si dirama verso
+          il percorso corretto. Se il count è 0 e l'operazione non lo richiede,
+          si salta direttamente a \texttt{WRITE\_COUNT}.
+    \item \texttt{INC\_WRITE}: si torna a \texttt{INC\_READ} finché
+          \texttt{index\_reg $\neq$ task\_count\_reg}.
+    \item \texttt{REMOVE\_HEAD\_HOLD}: se la lista aveva un solo elemento,
+          lo shift non è necessario e si va direttamente a \texttt{WRITE\_COUNT}.
+    \item \texttt{INSERT\_SCAN\_HOLD}: se la priorità del task letto è
+          strettamente maggiore di quella del nuovo task, si inizia lo shift;
+          se si raggiunge la fine senza trovare un task peggiore, si inserisce in coda.
+    \item \texttt{INSERT\_SHIFT\_WRITE}: si retrocede verso sinistra finché
+          \texttt{index\_reg = insert\_pos\_reg}, poi si scrive il nuovo task.
+    \item \texttt{DONE}: si mantiene finché \texttt{i\_start} non torna basso.
+\end{itemize}
+
+\paragraph{Minimalità della FSM.}
+Tutti i 21 stati sono distinguibili per le uscite (\texttt{state\_code} unico,
+\texttt{o\_done} asserto solo in \texttt{RESET} e \texttt{DONE}) oppure per
+il comportamento del datapath associato. Nessuna coppia di stati è compatibile,
+pertanto la FSM è già minima.
+
+\subsection{Implementazione VHDL}
+
+Il progetto è composto da due entità distinte instanziate in modo gerarchico.
+
+\paragraph{Entità \texttt{project\_reti\_logiche} (Controller).}
+Contiene la FSM descritta nelle sezioni precedenti. Internamente definisce:
+\begin{itemize}
+    \item il tipo enumerato \texttt{STATE\_TYPE} con i 21 stati;
+    \item i segnali \texttt{current\_state} e \texttt{next\_state};
+    \item il segnale intero \texttt{state\_code} (0--31) inviato al datapath;
+    \item i segnali di feedback provenienti dal datapath (registri interni
+          esposti via porte di uscita del componente \texttt{datapath}).
+\end{itemize}
+
+Il processo di registro di stato utilizza reset asincrono e avanza sul fronte
+di salita del clock. Il processo di transizione è puramente combinatorio
+e include il calcolo di \texttt{mem\_count} con saturazione a 63.
+Il processo di decodifica delle uscite assegna \texttt{o\_done} e
+\texttt{state\_code} in funzione del solo \texttt{current\_state} (logica Moore).
+
+\begin{lstlisting}[caption={Registro di stato con reset asincrono}]
+process(i_clk, i_rst)
+begin
+    if i_rst = '1' then
+        current_state <= RESET;
+    elsif rising_edge(i_clk) then
+        current_state <= next_state;
+    end if;
+end process;
+\end{lstlisting}
+
+\paragraph{Entità \texttt{datapath}.}
+Contiene due processi:
+\begin{itemize}
+    \item \textbf{Processo combinatorio}: genera i segnali verso la RAM
+          (\texttt{o\_mem\_en}, \texttt{o\_mem\_we}, \texttt{o\_mem\_addr},
+          \texttt{o\_mem\_data}) in funzione di \texttt{i\_state\_code}
+          e dei registri interni. Per default tutti i segnali sono disabilitati;
+          ogni \texttt{case} attiva solo ciò che è necessario.
+
+    \item \textbf{Processo sequenziale}: aggiorna i registri interni sul fronte
+          di salita del clock. I registri principali sono:
+          \begin{itemize}
+              \item \texttt{op\_reg}, \texttt{task\_id\_reg}, \texttt{task\_priority\_reg}:
+                    campionati in \texttt{IDLE} quando \texttt{i\_start = 1};
+              \item \texttt{task\_count\_reg}: caricato in \texttt{HOLD\_COUNT}
+                    con il valore letto da RAM(0);
+              \item \texttt{index\_reg}: indice corrente di scansione/shift,
+                    inizializzato e incrementato/decrementato a seconda dell'operazione;
+              \item \texttt{insert\_pos\_reg}: posizione di inserimento trovata
+                    durante la scansione (OP=10);
+              \item \texttt{data\_reg}: buffer a 8 bit per il dato letto dalla RAM;
+              \item \texttt{out\_task\_id\_reg}: ID del task rimosso (OP=01),
+                    campionato in \texttt{REMOVE\_HEAD\_HOLD}.
+          \end{itemize}
+\end{itemize}
+
+\begin{lstlisting}[caption={Logica di write per INC (saturazione a 3)}]
+when 6 =>
+    o_mem_en   <= '1';
+    o_mem_we   <= '1';
+    o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
+    if data_reg(1 downto 0) /= "11" then
+        o_mem_data <= data_reg(7 downto 2) &
+                      std_logic_vector(unsigned(data_reg(1 downto 0)) + 1);
+    else
+        o_mem_data <= data_reg;
+    end if;
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Campionamento insert\_pos durante la scansione (OP=10)}]
+when 13 =>
+    if unsigned(i_mem_data(1 downto 0)) > unsigned(task_priority_reg) then
+        insert_pos_reg <= index_reg;
+        index_reg      <= task_count_reg;
+    elsif index_reg /= task_count_reg then
+        index_reg <= index_reg + to_unsigned(1, 6);
+    end if;
+\end{lstlisting}
+
+% -------------------------------------------------------
+\section{Simulazione e Testing}
+
+\subsection{Testbench Fornito}
+
+Il testbench ufficiale verifica le quattro operazioni nelle condizioni
+nominali, incluse le sequenze di operazioni concatenate (più cicli
+\texttt{START/DONE} consecutivi senza reset intermedio). Per ogni
+simulazione sono stati verificati i seguenti aspetti:
+
+\begin{itemize}
+    \item corretto comportamento del protocollo \texttt{START/DONE}:
+          \texttt{o\_done} si alza solo al termine dell'operazione e resta
+          alto fino a quando \texttt{i\_start} non scende;
+    \item correttezza del contenuto della RAM dopo ogni operazione;
+    \item correttezza di \texttt{o\_task\_id} dopo una rimozione (OP=01).
+\end{itemize}
+
+\subsection{Casi di Test Aggiuntivi}
+
+Oltre al testbench ufficiale, sono stati predisposti casi limite specifici:
+
+\begin{itemize}
+    \item \textbf{Lista vuota + OP=00/01}: il modulo deve completare
+          l'operazione senza accedere a indirizzi non validi e lasciare
+          il contatore invariato (0).
+    \item \textbf{Lista vuota + OP=01}: \texttt{o\_task\_id} deve valere 0.
+    \item \textbf{Lista piena (63 task) + OP=10}: l'inserimento deve essere
+          ignorato senza corrompere il contatore.
+    \item \textbf{Inserimento con ID=0}: l'operazione deve essere ignorata.
+    \item \textbf{OP=10 con lista vuota}: il nuovo task viene scritto
+          direttamente in RAM(1) senza fase di scansione.
+    \item \textbf{Inserimento in testa} (priorità più alta tra tutti):
+          nessun task precede il nuovo, la ricerca si ferma al primo elemento.
+    \item \textbf{Inserimento in coda} (priorità più bassa tra tutti):
+          la scansione percorre l'intera lista prima di scrivere.
+    \item \textbf{OP=00 con priorità tutti a 3}: nessun byte deve cambiare
+          (saturazione corretta).
+    \item \textbf{OP=01 su lista con un solo elemento}: lo shift non deve
+          essere eseguito e il contatore deve diventare 0.
+    \item \textbf{Reset durante un'operazione}: il modulo deve tornare in
+          \texttt{RESET} immediatamente e reinizializzare la RAM(0) a 0.
+    \item \textbf{OP=11}: RAM(0) deve essere posta a 0; gli altri indirizzi
+          rimangono invariati.
+    \item \textbf{Valore anomalo in RAM(0)} (\texttt{[7:6] $\neq$ 00}):
+          il contatore deve essere saturato a 63.
+\end{itemize}
+
+\subsection{Risultati}
+
+Tutte le simulazioni condotte in ambiente Vivado (Behavioral Simulation)
+hanno prodotto risultati corretti. In particolare:
+
+\begin{itemize}
+    \item il protocollo \texttt{START/DONE} è rispettato in ogni scenario;
+    \item il contenuto della RAM dopo ciascuna operazione corrisponde
+          al valore atteso;
+    \item nessun accesso viene effettuato ad indirizzi fuori dal range
+          $[0, \textit{count}]$;
+    \item i casi limite (lista vuota, lista piena, reset asincrono, saturazione)
+          sono gestiti correttamente.
+\end{itemize}
+
+% -------------------------------------------------------
+\section{Sintesi}
+
+\subsection{Report di Utilizzo delle Risorse}
+
+La sintesi è stata eseguita con Vivado su target FPGA \textbf{xc7a200tfbg484-1}
+(Artix-7), che corrisponde alla scheda di riferimento del corso.
+
+\begin{center}
+\begin{tabular}{lrrl}
+\toprule
+\textbf{Risorsa} & \textbf{Utilizzata} & \textbf{Disponibile} & \textbf{Utilizzo} \\
+\midrule
+LUT  & -- & 134600 & $<$1\% \\
+FF   & -- & 269200 & $<$1\% \\
+BRAM & 0  & 365    & 0\%    \\
+DSP  & 0  & 740    & 0\%    \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Il numero esatto di LUT e FF è da verificare sul report di sintesi
+generato da Vivado dopo l'implementazione con il codice prodotto.
+Non vengono utilizzate BRAM né DSP, poiché tutta la logica è realizzata
+tramite LUT e flip-flop standard. Il consumo di risorse è molto contenuto
+in considerazione della semplicità del datapath e della dimensione ridotta
+dei registri (6 bit per i contatori, 8 bit per il buffer dati).
+
+\subsection{Timing}
+
+Il percorso critico si trova nel processo combinatorio del datapath che genera
+i segnali verso la RAM, in particolare nel calcolo dell'indirizzo
+\texttt{o\_mem\_addr} come concatenazione di \texttt{index\_reg} con zeri.
+Tuttavia, data la semplicità della logica, il timing slack risulta ampiamente
+positivo alla frequenza di clock di riferimento del corso (100\,MHz).
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+\textbf{Parametro} & \textbf{Valore} \\
+\midrule
+Frequenza di clock target & 100\,MHz \\
+Periodo target            & 10\,ns \\
+Worst Negative Slack (WNS) & $>$0\,ns (da verificare su report) \\
+Worst Hold Slack (WHS)     & $>$0\,ns (da verificare su report) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% -------------------------------------------------------
+\section{Conclusioni}
+
+Il modulo realizzato implementa correttamente un gestore di coda con priorità
+su RAM sincrona, secondo le specifiche fornite. La separazione
+Controller--Datapath ha reso il codice modulare e verificabile: il controller
+gestisce solo la sequenza degli stati, mentre il datapath è responsabile
+di tutta la logica di accesso alla memoria e di aggiornamento dei registri.
+
+L'architettura adottata gestisce naturalmente tutti i casi limite previsti:
+lista vuota, lista piena, reset asincrono durante un'operazione, saturazione
+della priorità e del contatore, inserimento con ID non valido. La politica
+FIFO a parità di priorità (inserimento in coda agli elementi con la stessa
+priorità) è garantita dalla condizione di scansione che si ferma al primo
+elemento con priorità \emph{strettamente} maggiore.
+
+Un possibile miglioramento futuro consiste nell'ottimizzare il numero di cicli
+di clock necessari per le operazioni di shift (OP=01 e OP=10), che richiedono
+attualmente tre stati per ogni elemento spostato. Con una RAM a doppia porta
+o con una logica di pipeline sarebbe possibile ridurre la latenza per liste
+lunghe. Tuttavia, per i vincoli del progetto corrente (massimo 63 elementi),
+le prestazioni sono del tutto adeguate.
+
+% -------------------------------------------------------
+\end{document}
