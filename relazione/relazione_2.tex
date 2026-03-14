@@ -82,10 +82,10 @@ La comunicazione con l'esterno avviene tramite un protocollo di handshake
 alzando \texttt{START}, il modulo segnala il completamento alzando \texttt{DONE},
 e solo dopo che \texttt{START} torna basso il modulo si rende nuovamente disponibile.
 
-
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.75\textwidth]{handshake.png}
+    \caption{Protocollo di handshake START/DONE.}
     \label{fig:handshake}
 \end{figure}
 
@@ -185,6 +185,7 @@ e le relative ampiezze in bit:
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.75\textwidth]{overview.png}
+    \caption{Vista d'insieme del modulo con i segnali di interfaccia.}
     \label{fig:overview}
 \end{figure}
 
@@ -254,7 +255,7 @@ portata a termine prima di alzare \texttt{DONE}.
 \subsection{Struttura della Memoria}
 
 La memoria esterna è una RAM sincrona ad accesso sequenziale con celle da
-8 bit e spazio di indirizzamento a 16 bit. Solo i primi 64 indirizzi
+8 bit e indirizzo a 16 bit. Solo i primi 64 indirizzi
 (da 0 a 63) sono utilizzati dal modulo.
 
 \begin{itemize}
@@ -289,7 +290,7 @@ N       & \texttt{ID\_TASK\_N}    & \texttt{PRIORITY\_N}  \\
 
 \noindent La RAM è sincrona: la risposta a una richiesta di lettura è disponibile
 al ciclo di clock successivo. Per questo motivo ogni accesso in lettura è
-suddiviso in due stati distinti (\textit{READ} e \textit{HOLD}), garantendo
+suddiviso in due stati distinti (\textit{READ} e \textit{HOLD}), assicurando così
 il campionamento corretto del dato.
 
 % -------------------------------------------------------
@@ -297,56 +298,55 @@ il campionamento corretto del dato.
 
 \subsection{Scelte Progettuali}
 
-Il modulo è strutturato secondo il classico paradigma \textbf{Controller--Datapath}:
-il componente \texttt{project\_reti\_logiche} ospita la macchina a stati finiti
-(FSM) che coordina la sequenza delle operazioni, mentre il componente
-\texttt{datapath} gestisce i registri interni e genera i segnali verso la RAM.
+Il modulo è organizzato secondo il classico schema \textbf{Controller--Datapath}:
+il componente \texttt{project\_reti\_logiche} contiene la macchina a stati
+che gestisce e coordina la sequenza delle operazioni, mentre il componente
+\texttt{datapath} si occupa dei registri interni e dei segnali verso la RAM.
 
 \paragraph{Separazione Controller--Datapath.}
-Questa scelta semplifica la verifica formale e la leggibilità del codice:
-il controller non gestisce direttamente alcun dato, ma emette un intero
-\texttt{state\_code} (intervallo 0--31) che il datapath decodifica
-autonomamente. Il datapath riespone al controller i propri registri interni
-(\texttt{task\_count\_reg}, \texttt{index\_reg}, \texttt{insert\_pos\_reg},
-ecc.) in modo da consentire le transizioni condizionali della FSM senza
-introdurre percorsi combinatori diretti tra RAM e logica di controllo.
+Il controller non elabora direttamente i dati, ma invia al datapath un numero
+intero chiamato \texttt{state\_code} (da 0 a 31) che indica quale operazione
+eseguire in quel ciclo. Il datapath, a sua volta, restituisce al controller
+i valori dei propri registri interni (come \texttt{task\_count\_reg} e
+\texttt{index\_reg}), in modo che il controller possa decidere il passo
+successivo senza gestire direttamente i dati in memoria.
 
 \paragraph{Lettura in due fasi.}
-La RAM è sincrona: il dato è disponibile solo al ciclo successivo alla
-richiesta. Ogni lettura è quindi suddivisa in uno stato \textit{READ}
-(che pilota \texttt{o\_mem\_en} e \texttt{o\_mem\_addr}) e uno stato
-\textit{HOLD} (che campiona \texttt{i\_mem\_data} nel registro interno
-\texttt{data\_reg}). Questo garantisce il corretto allineamento temporale
-senza introdurre latch indesiderati.
+Poiché la RAM è sincrona, il dato letto è disponibile solo nel ciclo di clock
+successivo alla richiesta. Per questo motivo ogni lettura è divisa in due momenti:
+uno stato \textit{READ}, in cui si indica l'indirizzo da leggere, e uno
+stato \textit{HOLD}, in cui il dato arrivato dalla RAM viene salvato nel
+registro interno \texttt{data\_reg}.
 
 \paragraph{Reset asincrono e inizializzazione RAM.}
-Il reset è asincrono attivo alto. Al momento del reset, il controller
-entra nello stato \texttt{RESET} e il datapath forza la scrittura di 0
-all'indirizzo 0 della RAM, inizializzando la lista come vuota. In questo
-stato \texttt{o\_done} è tenuto alto per segnalare il completamento
-dell'inizializzazione prima che \texttt{i\_start} venga mai asserito.
+Il reset è asincrono ed è attivo quando è alto. Quando viene attivato, il controller
+entra nello stato \texttt{RESET} e il datapath scrive 0 all'indirizzo 0
+della RAM(dove viene scritto il contatore), indicando così che la lista è vuota. In questo stato \texttt{o\_done}
+è tenuto alto per segnalare che il modulo è pronto, prima che \texttt{i\_start}
+venga alzato.
 
 \paragraph{Codifica delle priorità.}
-La priorità è codificata nei 2 bit meno significativi di ogni cella: il
-valore 0 indica la priorità più alta e 3 la più bassa. L'ordinamento è
-quindi crescente nel senso numerico. L'inserimento viene effettuato in coda
-ai task con priorità uguale (scansione che si ferma al primo task con
-priorità \emph{strettamente} maggiore), garantendo la politica FIFO a parità
-di priorità.
+La priorità occupa i 2 bit meno significativi di ogni cella: il valore 0
+indica la priorità più alta e 3 la più bassa. I task sono quindi ordinati
+in senso crescente rispetto a questo valore. L'inserimento avviene sempre
+dopo i task con la stessa priorità, così da rispettare l'ordine di arrivo
+tra task con priorità uguale (FIFO).
 
 \paragraph{Saturazione del contatore e dell'ID.}
-Il contatore viene saturato a 63 se i bit \texttt{[7:6]} della cella 0
-non sono entrambi zero. L'inserimento è bloccato se \texttt{i\_task\_id = 0}
-(ID riservato) oppure se la lista ha già raggiunto 63 elementi.
+Se i bit \texttt{[7:6]} della cella 0 non sono zero (valore anomalo,poichè il numero di task massimo è 63,che su 8 bit richiede che i 2 più significativi siano sempre a 0),
+il contatore viene fissato a 63. L'inserimento è bloccato se
+\texttt{i\_task\_id = 0} (ID riservato) oppure se la lista contiene
+già 63 elementi.
 
-\subsection{Macchina a Stati Finiti}
+\subsection{Macchina a Stati}
 
-La FSM del controller è di tipo \textbf{Moore}: le uscite dipendono
-esclusivamente dallo stato corrente, non dagli ingressi. Questa scelta
-rende \texttt{o\_done} e \texttt{state\_code} stabili e privi di glitch,
+Le uscite dipendono solo dallo stato corrente,
+non dai valori degli ingressi in quel momento. Questo garantisce che i
+segnali \texttt{o\_done} e \texttt{state\_code} siano sempre stabili,
 semplificando il rispetto del protocollo \texttt{START/DONE}.
 
-La FSM è composta da \textbf{21 stati}, raggruppabili in quattro macro-fasi:
+La macchina a stati è composta da \textbf{21 stati}, raggruppabili in quattro
+macro-fasi:
 
 \begin{enumerate}
     \item \textbf{Fase comune} -- \texttt{RESET}, \texttt{IDLE},
@@ -354,17 +354,17 @@ La FSM è composta da \textbf{21 stati}, raggruppabili in quattro macro-fasi:
           operazione per leggere il contatore e scegliere il percorso;
     \item \textbf{Incremento priorità (OP=00)} --
           \texttt{INC\_READ} $\to$ \texttt{INC\_HOLD} $\to$ \texttt{INC\_WRITE}:
-          loop sui task per incrementare la priorità con saturazione;
+          ciclo sui task per incrementare la priorità con saturazione;
     \item \textbf{Rimozione testa (OP=01)} --
           \texttt{REMOVE\_HEAD\_READ} $\to$ \texttt{REMOVE\_HEAD\_HOLD}
           $[\to$ \texttt{REMOVE\_SHIFT\_READ} $\to$ \texttt{REMOVE\_SHIFT\_HOLD}
           $\to$ \texttt{REMOVE\_SHIFT\_WRITE}$]$:
-          lettura dell'ID di testa e successivo shift a sinistra degli elementi;
+          lettura dell'ID di testa e successivo scorrimento a sinistra degli elementi;
     \item \textbf{Inserimento ordinato (OP=10)} --
           \texttt{INSERT\_SCAN\_READ} $\to$ \texttt{INSERT\_SCAN\_HOLD}
           $[\to$ \texttt{INSERT\_SHIFT\_READ} $\to$ \texttt{INSERT\_SHIFT\_HOLD}
           $\to$ \texttt{INSERT\_SHIFT\_WRITE}$]$ $\to$ \texttt{INSERT\_WRITE\_NEW}:
-          scansione per trovare la posizione, shift a destra, scrittura del nuovo task.
+          scansione per trovare la posizione, scorrimento a destra, scrittura del nuovo task.
 \end{enumerate}
 
 \noindent Tutte le operazioni terminano con la sequenza comune
@@ -372,7 +372,7 @@ La FSM è composta da \textbf{21 stati}, raggruppabili in quattro macro-fasi:
 
 \vspace{0.5em}
 \noindent La tabella seguente riassume tutti gli stati e il \texttt{state\_code}
-associato, che viene inviato al datapath come micro-comando:
+associato, inviato al datapath come indicazione dell'azione da compiere:
 
 \begin{center}
 \renewcommand{\arraystretch}{1.25}
@@ -405,41 +405,13 @@ associato, che viene inviato al datapath come micro-comando:
 \end{tabular}
 \end{center}
 
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=0.88\textwidth]{fsm.png}
-    \label{fig:fsm}
-\end{figure}
-
-\paragraph{Transizioni condizionali principali.}
-\begin{itemize}
-    \item \texttt{HOLD\_COUNT}: in base a \texttt{op\_reg} la FSM si dirama verso
-          il percorso corretto. Se il count è 0 e l'operazione non lo richiede,
-          si salta direttamente a \texttt{WRITE\_COUNT}.
-    \item \texttt{INC\_WRITE}: si torna a \texttt{INC\_READ} finché
-          \texttt{index\_reg $\neq$ task\_count\_reg}.
-    \item \texttt{REMOVE\_HEAD\_HOLD}: se la lista aveva un solo elemento,
-          lo shift non è necessario e si va direttamente a \texttt{WRITE\_COUNT}.
-    \item \texttt{INSERT\_SCAN\_HOLD}: se la priorità del task letto è
-          strettamente maggiore di quella del nuovo task, si inizia lo shift;
-          se si raggiunge la fine senza trovare un task peggiore, si inserisce in coda.
-    \item \texttt{INSERT\_SHIFT\_WRITE}: si retrocede verso sinistra finché
-          \texttt{index\_reg = insert\_pos\_reg}, poi si scrive il nuovo task.
-    \item \texttt{DONE}: si mantiene finché \texttt{i\_start} non torna basso.
-\end{itemize}
-
-\paragraph{Minimalità della FSM.}
-Tutti i 21 stati sono distinguibili per le uscite (\texttt{state\_code} unico,
-\texttt{o\_done} asserto solo in \texttt{RESET} e \texttt{DONE}) oppure per
-il comportamento del datapath associato. Nessuna coppia di stati è compatibile,
-pertanto la FSM è già minima.
 
 \subsection{Implementazione VHDL}
 
-Il progetto è composto da due entità distinte instanziate in modo gerarchico.
+Il progetto è composto da due entità distinte.
 
 \paragraph{Entità \texttt{project\_reti\_logiche} (Controller).}
-Contiene la FSM descritta nelle sezioni precedenti. Internamente definisce:
+Contiene la macchina a stati descritta precedentemente. Internamente definisce:
 \begin{itemize}
     \item il tipo enumerato \texttt{STATE\_TYPE} con i 21 stati;
     \item i segnali \texttt{current\_state} e \texttt{next\_state};
@@ -452,7 +424,7 @@ Il processo di registro di stato utilizza reset asincrono e avanza sul fronte
 di salita del clock. Il processo di transizione è puramente combinatorio
 e include il calcolo di \texttt{mem\_count} con saturazione a 63.
 Il processo di decodifica delle uscite assegna \texttt{o\_done} e
-\texttt{state\_code} in funzione del solo \texttt{current\_state} (logica Moore).
+\texttt{state\_code} in funzione del solo \texttt{current\_state}.
 
 \begin{lstlisting}[caption={Registro di stato con reset asincrono}]
 process(i_clk, i_rst)
@@ -564,7 +536,7 @@ Oltre al testbench ufficiale, sono stati predisposti casi limite specifici:
 
 \subsection{Risultati}
 
-Tutte le simulazioni condotte in ambiente Vivado (Behavioral Simulation)
+Tutte le simulazioni condotte in ambiente Vivado 2016.4 (Behavioral Simulation)
 hanno prodotto risultati corretti. In particolare:
 
 \begin{itemize}
@@ -605,26 +577,6 @@ tramite LUT e flip-flop standard. Il consumo di risorse è molto contenuto
 in considerazione della semplicità del datapath e della dimensione ridotta
 dei registri (6 bit per i contatori, 8 bit per il buffer dati).
 
-\subsection{Timing}
-
-Il percorso critico si trova nel processo combinatorio del datapath che genera
-i segnali verso la RAM, in particolare nel calcolo dell'indirizzo
-\texttt{o\_mem\_addr} come concatenazione di \texttt{index\_reg} con zeri.
-Tuttavia, data la semplicità della logica, il timing slack risulta ampiamente
-positivo alla frequenza di clock di riferimento del corso (100\,MHz).
-
-\begin{center}
-\begin{tabular}{lr}
-\toprule
-\textbf{Parametro} & \textbf{Valore} \\
-\midrule
-Frequenza di clock target & 100\,MHz \\
-Periodo target            & 10\,ns \\
-Worst Negative Slack (WNS) & $>$0\,ns (da verificare su report) \\
-Worst Hold Slack (WHS)     & $>$0\,ns (da verificare su report) \\
-\bottomrule
-\end{tabular}
-\end{center}
 
 % -------------------------------------------------------
 \section{Conclusioni}
@@ -641,13 +593,6 @@ della priorità e del contatore, inserimento con ID non valido. La politica
 FIFO a parità di priorità (inserimento in coda agli elementi con la stessa
 priorità) è garantita dalla condizione di scansione che si ferma al primo
 elemento con priorità \emph{strettamente} maggiore.
-
-Un possibile miglioramento futuro consiste nell'ottimizzare il numero di cicli
-di clock necessari per le operazioni di shift (OP=01 e OP=10), che richiedono
-attualmente tre stati per ogni elemento spostato. Con una RAM a doppia porta
-o con una logica di pipeline sarebbe possibile ridurre la latenza per liste
-lunghe. Tuttavia, per i vincoli del progetto corrente (massimo 63 elementi),
-le prestazioni sono del tutto adeguate.
 
 % -------------------------------------------------------
 \end{document}
