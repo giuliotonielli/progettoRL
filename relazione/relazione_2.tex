@@ -41,13 +41,18 @@
     \large Prova Finale di Reti Logiche -- A.A. 2025/2026 \\[1em]
     \LARGE \textbf{Gestore di Coda con Priorità}
 }
-\author{Giulio Tonielli \\ Matricola: 10891378}
+\author{Giulio Tonielli, Feven Teclemicael \\ Matricole: 10891378, 11006776}
 \date{\today}
+
 % -------------------------------------------------------
 
 \begin{document}
 
 \maketitle
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.22\textwidth]{logopoli.png}
+\end{figure}
 \newpage
 \tableofcontents
 \newpage
@@ -376,7 +381,7 @@ associato, inviato al datapath come indicazione dell'azione da compiere:
 
 \begin{center}
 \renewcommand{\arraystretch}{1.25}
-\begin{tabular}{clcp{6cm}}
+\begin{tabular}{|c|l|c|p{6cm}|}
 \toprule
 \textbf{Code} & \textbf{Stato} & \textbf{DONE} & \textbf{Azione datapath} \\
 \midrule
@@ -426,16 +431,6 @@ e include il calcolo di \texttt{mem\_count} con saturazione a 63.
 Il processo di decodifica delle uscite assegna \texttt{o\_done} e
 \texttt{state\_code} in funzione del solo \texttt{current\_state}.
 
-\begin{lstlisting}[caption={Registro di stato con reset asincrono}]
-process(i_clk, i_rst)
-begin
-    if i_rst = '1' then
-        current_state <= RESET;
-    elsif rising_edge(i_clk) then
-        current_state <= next_state;
-    end if;
-end process;
-\end{lstlisting}
 
 \paragraph{Entità \texttt{datapath}.}
 Contiene due processi:
@@ -463,28 +458,6 @@ Contiene due processi:
           \end{itemize}
 \end{itemize}
 
-\begin{lstlisting}[caption={Logica di write per INC (saturazione a 3)}]
-when 6 =>
-    o_mem_en   <= '1';
-    o_mem_we   <= '1';
-    o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
-    if data_reg(1 downto 0) /= "11" then
-        o_mem_data <= data_reg(7 downto 2) &
-                      std_logic_vector(unsigned(data_reg(1 downto 0)) + 1);
-    else
-        o_mem_data <= data_reg;
-    end if;
-\end{lstlisting}
-
-\begin{lstlisting}[caption={Campionamento insert\_pos durante la scansione (OP=10)}]
-when 13 =>
-    if unsigned(i_mem_data(1 downto 0)) > unsigned(task_priority_reg) then
-        insert_pos_reg <= index_reg;
-        index_reg      <= task_count_reg;
-    elsif index_reg /= task_count_reg then
-        index_reg <= index_reg + to_unsigned(1, 6);
-    end if;
-\end{lstlisting}
 
 % -------------------------------------------------------
 \section{Simulazione e Testing}
@@ -567,38 +540,76 @@ hanno prodotto risultati corretti. In particolare:
           al valore atteso;
     \item nessun accesso viene effettuato ad indirizzi fuori dal range
           $[0, \textit{count}]$;
-    \item i casi limite (lista vuota, lista piena, reset asincrono, saturazione)
+    \item i casi limite (lista vuota, lista piena, saturazione)
           sono gestiti correttamente.
 \end{itemize}
+
+\noindent Un esempio dai testbench aggiuntivi \`e il caso di stress sulla priorit\`a,
+in cui vengono alternati inserimenti e operazioni \texttt{OP=00}. Il test verifica
+che la priorit\`a saturi correttamente a 3 e che l'ordinamento della coda resti
+coerente anche dopo pi\`u aggiornamenti consecutivi.
+
+\begin{lstlisting}
+(task_id => "000000", task_priority => "00", op => "00"),
+(task_id => "000101", task_priority => "00", op => "10"),
+(task_id => "000110", task_priority => "01", op => "10"),
+(task_id => "000111", task_priority => "10", op => "10"),
+(task_id => "000000", task_priority => "00", op => "00"),
+(task_id => "000000", task_priority => "00", op => "00"),
+(task_id => "001000", task_priority => "00", op => "10"),
+(task_id => "000000", task_priority => "00", op => "00")
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{simulation_wavefront.jpg}
+    \caption{Simulazione behavioral del componente nel test di stress sulla priorit\`a.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{ok.png}
+    \caption{Esito positivo dei test case eseguiti.}
+\end{figure}
 
 % -------------------------------------------------------
 
 \section{Sintesi}
 
+\subsection{Schematic}
+
+\noindent L'immagine seguente rappresenta il grafico schematic del componente sintetizzato.
+Si osservano il blocco datapath, i registri interni e la logica combinatoria di
+controllo che genera i segnali di lettura, scrittura e aggiornamento necessari
+per le operazioni sulla coda.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{schematic.png}
+\end{figure}
+
 \subsection{Report di Utilizzo delle Risorse}
 
-La sintesi è stata eseguita con Vivado 2016.4 su target FPGA \textbf{xc7a200tfbg484-1}
-(Artix-7), che corrisponde alla scheda di riferimento del corso.
+\noindent Il report mostra un utilizzo contenuto delle risorse: 169 LUT su 41000
+(0.41\%), 47 FF su 82000 (0.06\%) e 54 linee di I/O su 300 (18\%). La logica
+implementata risulta quindi leggera dal punto di vista combinatorio e sequenziale,
+mentre l'incidenza maggiore \`e dovuta ai segnali di ingresso e uscita del modulo.
 
-\begin{center}
-\begin{tabular}{lrrl}
-\toprule
-\textbf{Risorsa} & \textbf{Utilizzata} & \textbf{Disponibile} & \textbf{Utilizzo} \\
-\midrule
-LUT  & -- & 134600 & $<$1\% \\
-FF   & -- & 269200 & $<$1\% \\
-BRAM & 0  & 365    & 0\%    \\
-DSP  & 0  & 740    & 0\%    \\
-\bottomrule
-\end{tabular}
-\end{center}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{utilization.png}
+\end{figure}
 
-\noindent Il numero esatto di LUT e FF è da verificare sul report di sintesi
-generato da Vivado dopo l'implementazione con il codice prodotto.
-Non vengono utilizzate BRAM né DSP, poiché tutta la logica è realizzata
-tramite LUT e flip-flop standard. Il consumo di risorse è molto contenuto
-in considerazione della semplicità del datapath e della dimensione ridotta
-dei registri (6 bit per i contatori, 8 bit per il buffer dati).
+\subsection{Simulazione Post-Synthesis}
+
+\noindent La simulazione post-synthesis conferma il corretto comportamento del
+componente anche dopo la sintesi: tutti i test case continuano a produrre i
+risultati attesi.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{post_synthesis_wavefront.png}
+\end{figure}
 
 
 % -------------------------------------------------------
@@ -612,10 +623,7 @@ di tutta la logica di accesso alla memoria e di aggiornamento dei registri.
 
 L'architettura adottata gestisce naturalmente tutti i casi limite previsti:
 lista vuota, lista piena, reset asincrono durante un'operazione, saturazione
-della priorità e del contatore, inserimento con ID non valido. La politica
-FIFO a parità di priorità (inserimento in coda agli elementi con la stessa
-priorità) è garantita dalla condizione di scansione che si ferma al primo
-elemento con priorità \emph{strettamente} maggiore.
+della priorità e del contatore, inserimento con ID non valido. 
 
 % -------------------------------------------------------
 \end{document}
