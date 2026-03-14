@@ -2,8 +2,8 @@ library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 use IEEE.NUMERIC_STD.ALL;
 
--- Questo blocco contiene il controller (FSM) che coordina l'operazione richiesta
--- e pilota un datapath separato che gestisce registri e interfaccia RAM.
+-- Questo blocco contiene il controller (FSM) che coordina l'operazione richiesta e guida un datapath separato che si occupa di gestire registri e interfaccia RAM.
+
 entity project_reti_logiche is
 	port (
 		i_clk           : in std_logic;
@@ -23,7 +23,8 @@ entity project_reti_logiche is
 end project_reti_logiche;
 
 architecture Behavioral of project_reti_logiche is
-	-- Componente datapath: esegue le micro-operazioni su RAM e registri,mentre il controller decide la sequenza degli stati.
+	
+	-- Componente datapath. Esegue le operazioni su RAM e registri,mentre il controller decide la sequenza degli stati.
 	
 	component datapath is
 		port (
@@ -49,8 +50,8 @@ architecture Behavioral of project_reti_logiche is
 		);
 	end component;
 
-	-- Elenco degli stati della FSM del controller.Dividiamo le operazioni in passi read/hold/write per allinearsi
-	-- alla RAM sincrona e mantenere il comportamento deterministico
+	-- Elenco degli stati della FSM del controller.Dividiamo le operazioni in passi read/hold/write per allinearsi alla RAM sincrona e 
+	-- mantenere il comportamento deterministico
 	
 	type STATE_TYPE is (
 		RESET,             -- Stato di reset.Qui inizializziamo la lista come vuota.
@@ -160,10 +161,7 @@ begin
 				next_state <= HOLD_COUNT;
 
 		    --I case soprastanti sono comuni a tutte le operazioni. Nelle prossime righe ognuno dei case si riferisce ad un OP.
-			--OP = 
-			-- Dispatcher dell'operazione:
-			-- 00 incremento priorità, 01 rimozione testa,
-			-- 10 inserimento ordinato, others clear/nessuna azione dati.
+			--OP = 00 incremento priorità. OP =01 rimozione testa. OP= 10 inserimento ordinato . OP = 11 clear lista(non agisco sui dati)
 			
 			when HOLD_COUNT =>
 				case dp_op_reg is
