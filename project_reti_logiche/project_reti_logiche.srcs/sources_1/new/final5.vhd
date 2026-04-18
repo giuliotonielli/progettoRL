@@ -94,7 +94,7 @@ architecture Behavioral of project_reti_logiche is
   
 	signal dp_op_reg       : std_logic_vector(1 downto 0);        
 	signal dp_task_id_reg  : std_logic_vector(5 downto 0);      
-	signal  : std_logic_vector(1 downto 0);     
+	signal dp_task_priority_reg : std_logic_vector(1 downto 0);     
 	signal dp_task_cdp_task_priority_regount_reg   : unsigned(5 downto 0);    
 	signal dp_index_reg  : unsigned(5 downto 0);      
 	signal dp_insert_pos_reg  : unsigned(5 downto 0);     
