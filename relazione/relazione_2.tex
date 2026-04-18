@@ -41,7 +41,7 @@
     \large Prova Finale di Reti Logiche -- A.A. 2025/2026 \\[1em]
     \LARGE \textbf{Gestore di Coda con Priorità}
 }
-\author{Giulio Tonielli \\ Matricola: 10891378}
+\author{Giulio Tonielli, Feven Teclemicael \\ Matricole: 10891378, 11006776}
 \date{\today}
 
 % -------------------------------------------------------
@@ -49,6 +49,10 @@
 \begin{document}
 
 \maketitle
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.22\textwidth]{logopoli.png}
+\end{figure}
 \newpage
 \tableofcontents
 \newpage
@@ -377,7 +381,7 @@ associato, inviato al datapath come indicazione dell'azione da compiere:
 
 \begin{center}
 \renewcommand{\arraystretch}{1.25}
-\begin{tabular}{clcp{6cm}}
+\begin{tabular}{|c|l|c|p{6cm}|}
 \toprule
 \textbf{Code} & \textbf{Stato} & \textbf{DONE} & \textbf{Azione datapath} \\
 \midrule
@@ -536,15 +540,76 @@ hanno prodotto risultati corretti. In particolare:
           al valore atteso;
     \item nessun accesso viene effettuato ad indirizzi fuori dal range
           $[0, \textit{count}]$;
-    \item i casi limite (lista vuota, lista piena, reset asincrono, saturazione)
+    \item i casi limite (lista vuota, lista piena, saturazione)
           sono gestiti correttamente.
 \end{itemize}
+
+\noindent Un esempio dai testbench aggiuntivi \`e il caso di stress sulla priorit\`a,
+in cui vengono alternati inserimenti e operazioni \texttt{OP=00}. Il test verifica
+che la priorit\`a saturi correttamente a 3 e che l'ordinamento della coda resti
+coerente anche dopo pi\`u aggiornamenti consecutivi.
+
+\begin{lstlisting}
+(task_id => "000000", task_priority => "00", op => "00"),
+(task_id => "000101", task_priority => "00", op => "10"),
+(task_id => "000110", task_priority => "01", op => "10"),
+(task_id => "000111", task_priority => "10", op => "10"),
+(task_id => "000000", task_priority => "00", op => "00"),
+(task_id => "000000", task_priority => "00", op => "00"),
+(task_id => "001000", task_priority => "00", op => "10"),
+(task_id => "000000", task_priority => "00", op => "00")
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{simulation_wavefront.jpg}
+    \caption{Simulazione behavioral del componente nel test di stress sulla priorit\`a.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{ok.png}
+    \caption{Esito positivo dei test case eseguiti.}
+\end{figure}
 
 % -------------------------------------------------------
 
 \section{Sintesi}
 
+\subsection{Schematic}
+
+\noindent L'immagine seguente rappresenta il grafico schematic del componente sintetizzato.
+Si osservano il blocco datapath, i registri interni e la logica combinatoria di
+controllo che genera i segnali di lettura, scrittura e aggiornamento necessari
+per le operazioni sulla coda.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{schematic.png}
+\end{figure}
+
 \subsection{Report di Utilizzo delle Risorse}
+
+\noindent Il report mostra un utilizzo contenuto delle risorse: 169 LUT su 41000
+(0.41\%), 47 FF su 82000 (0.06\%) e 54 linee di I/O su 300 (18\%). La logica
+implementata risulta quindi leggera dal punto di vista combinatorio e sequenziale,
+mentre l'incidenza maggiore \`e dovuta ai segnali di ingresso e uscita del modulo.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{utilization.png}
+\end{figure}
+
+\subsection{Simulazione Post-Synthesis}
+
+\noindent La simulazione post-synthesis conferma il corretto comportamento del
+componente anche dopo la sintesi: tutti i test case continuano a produrre i
+risultati attesi.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{post_synthesis_wavefront.png}
+\end{figure}
 
 
 % -------------------------------------------------------
@@ -558,10 +623,7 @@ di tutta la logica di accesso alla memoria e di aggiornamento dei registri.
 
 L'architettura adottata gestisce naturalmente tutti i casi limite previsti:
 lista vuota, lista piena, reset asincrono durante un'operazione, saturazione
-della priorità e del contatore, inserimento con ID non valido. La politica
-FIFO a parità di priorità (inserimento in coda agli elementi con la stessa
-priorità) è garantita dalla condizione di scansione che si ferma al primo
-elemento con priorità \emph{strettamente} maggiore.
+della priorità e del contatore, inserimento con ID non valido. 
 
 % -------------------------------------------------------
 \end{document}
