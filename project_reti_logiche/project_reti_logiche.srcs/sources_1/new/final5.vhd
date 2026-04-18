@@ -4,8 +4,7 @@ use IEEE.NUMERIC_STD.ALL;
 
 -- Questo blocco contiene il controller (FSM) che coordina l'operazione richiesta e guida un datapath separato che si occupa di gestire registri e interfaccia RAM.
 
-entity project_reti_logiche is   
-	
+entity project_reti_logiche is
 	port (
 		i_clk           : in std_logic;
 		i_rst           : in std_logic;
@@ -20,17 +19,14 @@ entity project_reti_logiche is
 		o_mem_data      : out std_logic_vector(7 downto 0);
 		o_mem_we        : out std_logic;
 		o_mem_en        : out std_logic
-		
-	);   
-	
-end project_reti_logiche;   
+	);
+end project_reti_logiche;
 
-architecture Behavioral of project_reti_logiche is    
+architecture Behavioral of project_reti_logiche is
 	
 	-- Componente datapath. Esegue le operazioni su RAM e registri,mentre il controller decide la sequenza degli stati.
 	
 	component datapath is
-	
 		port (
 			i_clk               : in std_logic;
 			i_rst               : in std_logic;
@@ -51,60 +47,52 @@ architecture Behavioral of project_reti_logiche is
 			o_task_count_reg    : out unsigned(5 downto 0);
 			o_index_reg         : out unsigned(5 downto 0);
 			o_insert_pos_reg    : out unsigned(5 downto 0)
-			
 		);
-	
-	end component;         
+	end component;
 
 	-- Elenco degli stati della FSM del controller.Dividiamo le operazioni in passi read/hold/write per allinearsi alla RAM sincrona e 
 	-- mantenere il comportamento deterministico
 	
 	type STATE_TYPE is (
-		
 		RESET,             -- Stato di reset.Qui inizializziamo la lista come vuota.
 		IDLE,              -- Stato di attesa.Si aspetta START=1 per iniziare un'operazione.
 		READ_COUNT,        -- Richiede la lettura della cella 0 della RAM, cioè del numero di task(count).
 		HOLD_COUNT,        -- Usa il count letto per scegliere il ramo operativo (OP).
 
 		INC_READ,          -- Legge il task corrente durante OP=00 (incremento priorità senza modifica ordine lista).
-		INC_HOLD,          -- Campiona il dato letto in INC_READ nel registro interno.
+		DATA_HOLD,         -- Campiona il dato letto da RAM nelle sequenze read->hold->write (INC/REMOVE_SHIFT/INSERT_SHIFT).
 		INC_WRITE,         -- Riscrive il task con priorità incrementata (saturata a 3).
 
 		REMOVE_HEAD_READ,  -- Legge il primo task (RAM(1)) per OP=01.
 		REMOVE_HEAD_HOLD,  -- Acquisisce ID letto e decide se avviare lo shift.
 		REMOVE_SHIFT_READ, -- Legge l'elemento successivo da spostare a sinistra.
-		REMOVE_SHIFT_HOLD, -- Campiona l'elemento letto per la scrittura.
 		REMOVE_SHIFT_WRITE,-- Scrive l'elemento nella posizione precedente (shift left).
 
 		INSERT_SCAN_READ,  -- Legge un task durante la scansione per OP=10.
 		INSERT_SCAN_HOLD,  -- Confronta le priorità e determina la posizione di inserimento del task.
 		INSERT_SHIFT_READ, -- Legge l'elemento da spostare a destra per far spazio.
-		INSERT_SHIFT_HOLD, -- Campiona l'elemento da spostare durante lo shift right.
 		INSERT_SHIFT_WRITE,-- Scrive l'elemento più a destra di una posizione.
 		INSERT_WRITE_NEW,  -- Scrive il nuovo task nella posizione di inserimento trovata.
 		
 		WRITE_COUNT,       -- Aggiorna RAM(0) con il nuovo numero di task(nuovo count).
 		COMPLETE,          -- Stato intermedio di chiusura prima di alzare DONE.
 		DONE               -- Operazione terminata: DONE=1 finché START non torna a 0(da specifica).
-		
-	);       
+	);
 
-	signal current_state, next_state : STATE_TYPE := RESET;       
-	signal state_code   : integer range 0 to 31 := 0;
-  
-	signal dp_op_reg       : std_logic_vector(1 downto 0);        
-	signal dp_task_id_reg  : std_logic_vector(5 downto 0);      
-	signal  : std_logic_vector(1 downto 0);     
-	signal dp_task_cdp_task_priority_regount_reg   : unsigned(5 downto 0);    
-	signal dp_index_reg  : unsigned(5 downto 0);      
-	signal dp_insert_pos_reg  : unsigned(5 downto 0);     
+	signal current_state, next_state : STATE_TYPE := RESET;
+	signal state_code            : integer range 0 to 31 := 0;
 
-begin       
+	signal dp_op_reg             : std_logic_vector(1 downto 0);
+	signal dp_task_id_reg        : std_logic_vector(5 downto 0);
+	signal dp_task_priority_reg  : std_logic_vector(1 downto 0);
+	signal dp_task_count_reg     : unsigned(5 downto 0);
+	signal dp_index_reg          : unsigned(5 downto 0);
+	signal dp_insert_pos_reg     : unsigned(5 downto 0);
+begin
 	
 	-- istanza del datapath collegata al controller(FSM) 
 	
 	DATAPATH0 : datapath
-		
 		port map (
 			i_clk               => i_clk,
 			i_rst               => i_rst,
@@ -125,291 +113,243 @@ begin
 			o_task_count_reg    => dp_task_count_reg,
 			o_index_reg         => dp_index_reg,
 			o_insert_pos_reg    => dp_insert_pos_reg
-			
-		);       
+		);
 
 	-- registro di stato.con un reset asincrono la FSM torna in RESET, senza invece, procede verso lo stato successivo sul fronte di salita
 		
-	process(i_clk, i_rst) 
-		
+	process(i_clk, i_rst)
 	begin
 		if i_rst = '1' then
 			current_state <= RESET;
 		elsif rising_edge(i_clk) then
 			current_state <= next_state;
 		end if;
-			
-	end process;        
+	end process;
 
 	process(current_state, i_start, dp_op_reg, dp_task_id_reg, dp_task_priority_reg, dp_task_count_reg, dp_index_reg, dp_insert_pos_reg, i_mem_data)
-			
 		variable mem_count : unsigned(5 downto 0);
-		
-	begin                
+	begin
 
 		-- Decodifico il count letto in RAM(0) .Leggo 8 bit, ma count max = 63(ne servono 6),quindi i 2 bit più alti devono sempre essere a 00, se non lo sono li impongo tali per 
 		-- saturare a 63 che è appunto il MAX count.
 		
-		mem_count := unsigned(i_mem_data(5 downto 0));  
-
+		mem_count := unsigned(i_mem_data(5 downto 0));
 		if i_mem_data(7 downto 6) /= "00" then
-			
 			mem_count := to_unsigned(63, 6);
-
 		end if;
 
 		-- per default se non ho transizioni rimango nel current.se ho transizione invece il prossimo stato viene deciso dai vari case dello switch case
 		
 
-		next_state <= current_state;          
+		next_state <= current_state;  
 
-		case current_state is           
+		case current_state is
 			
 			when RESET =>           --se sono in RESET il prossimo stato è IDLE dove attendo START
-				next_state <= IDLE;         
+				next_state <= IDLE;
 
 			
-			when IDLE =>     --se ricevo START alto procedo verso il prossimo stato READ_COUNT(altrimenti di default rimango in IDLE)
-				if i_start = '1' then        
-					
+			when IDLE =>            --se ricevo START alto procedo verso il prossimo stato READ_COUNT(altrimenti di default rimango in IDLE)
+				if i_start = '1' then
 					next_state <= READ_COUNT;
-				
-				end if ;
+				end if;
 
 			
-			when READ_COUNT =>    --leggo il count , cioè RAM(0) 
-					
-				next_state <= HOLD_COUNT;      
+			when READ_COUNT =>      --leggo il count , cioè RAM(0) 
+				next_state <= HOLD_COUNT;
 
 		    --I case soprastanti sono comuni a tutte le operazioni. Nelle prossime righe ognuno dei case si riferisce ad un OP.
-			--OP = 00 incremento priorità. OP =01 rimozione testa. OP= 10 inserimento ordinato . OP = 11clear lista(non agisco sui dati, metto in others)
+			--OP = 00 incremento priorità. OP =01 rimozione testa. OP= 10 inserimento ordinato . OP = 11 clear lista(non agisco sui dati)
 			
 			when HOLD_COUNT =>
-				
-				case dp_op_reg is   
-					
-					when "00" =>        
-						if mem_count = to_unsigned(0, 6) then       
-							
+				case dp_op_reg is
+					when "00" =>
+						if mem_count = to_unsigned(0, 6) then
 							next_state <= WRITE_COUNT;
-					
 						else
-							
 							next_state <= INC_READ;
-					
 						end if;
 
-					when "01" =>         
+					when "01" =>
 						if mem_count = to_unsigned(0, 6) then
-							
 							next_state <= WRITE_COUNT;
-							
-						else    
-							
-							next_state <= REMOVE_HEAD_READ;   
-							
-						end if;     
+						else
+							next_state <= REMOVE_HEAD_READ;
+						end if;
 
 					when "10" =>
-							
 						if (dp_task_id_reg /= "000000") and (mem_count /= to_unsigned(63, 6)) then
 							if mem_count = to_unsigned(0, 6) then
 								next_state <= INSERT_WRITE_NEW;
-							else       
+							else
 								next_state <= INSERT_SCAN_READ;
 							end if;
-								
 						else
 							next_state <= WRITE_COUNT;
-						end if;         
+						end if;
 
-					when others =>       
+					when others =>
 						next_state <= WRITE_COUNT;
-				end case;          
+				end case;
 
 			-- Incremento priorità: read -> hold -> write sul task corrente.
-			when INC_READ =>  
-					
-				next_state <= INC_HOLD;
+			when INC_READ =>
+				next_state <= DATA_HOLD;
 
-			when INC_HOLD =>        
-				next_state <= INC_WRITE;
+			-- Hold unificato: instrada il flusso verso la write corretta in base all'operazione latched.
+			when DATA_HOLD =>
+				case dp_op_reg is
+					when "00" =>
+						next_state <= INC_WRITE;
+					when "01" =>
+						next_state <= REMOVE_SHIFT_WRITE;
+					when "10" =>
+						next_state <= INSERT_SHIFT_WRITE;
+					when others =>
+						next_state <= WRITE_COUNT;
+				end case;
 
 			-- Fine loop incremento quando index raggiunge il count.
-			when INC_WRITE =>        
+			when INC_WRITE =>
 				if dp_index_reg = dp_task_count_reg then
-					next_state <= WRITE_COUNT;      
+					next_state <= WRITE_COUNT;
 				else
-					
 					next_state <= INC_READ;
 				end if;
 
-			-- Rimozione testa. leggo RAM(1) per avere l'ID da usare.
-			when REMOVE_HEAD_READ =>            
+			-- Rimozione testa: lettura RAM(1) per ottenere ID da esporre.
+			when REMOVE_HEAD_READ =>
 				next_state <= REMOVE_HEAD_HOLD;
 
 			-- se c'era un solo elemento in lista non serve shift, altrimenti traslazione a sinistra.
-			when REMOVE_HEAD_HOLD =>      
-							
+			when REMOVE_HEAD_HOLD =>
 				if dp_task_count_reg = to_unsigned(1, 6) then
-					next_state <= WRITE_COUNT ;
+					next_state <= WRITE_COUNT;
 				else
-					next_state <= REMOVE_SHIFT_READ ;
+					next_state <= REMOVE_SHIFT_READ;
 				end if;
 
-			-- Shift per remove. leggo elemento i, poi scrivo in i-1.
-			when REMOVE_SHIFT_READ =>         
-				next_state <= REMOVE_SHIFT_HOLD ;
-
-			when REMOVE_SHIFT_HOLD =>
-				next_state <= REMOVE_SHIFT_WRITE ;
+			-- Shift per remove: read elemento i, poi write in i-1.
+			when REMOVE_SHIFT_READ =>
+				next_state <= DATA_HOLD;
 
 			-- loop finché non viene spostato l'ultimo task valido.
 			when REMOVE_SHIFT_WRITE =>
 				if dp_index_reg = dp_task_count_reg then
-					next_state <= WRITE_COUNT  ;
+					next_state <= WRITE_COUNT;
 				else
-					next_state <= REMOVE_SHIFT_READ ;
+					next_state <= REMOVE_SHIFT_READ;
 				end if;
 
 			-- Inserimento: scansione per trovare la prima priorità peggiore.
 			when INSERT_SCAN_READ =>
-				next_state <= INSERT_SCAN_HOLD ;      
+				next_state <= INSERT_SCAN_HOLD;
 
 			-- Se trovata priorità maggiore numericamente si apre lo shift a destra;
 			-- se arrivo in fondo, il nuovo task va in coda.
-							
-			when INSERT_SCAN_HOLD =>     
+			when INSERT_SCAN_HOLD =>
 				if unsigned(i_mem_data(1 downto 0)) > unsigned(dp_task_priority_reg) then
-					
 					next_state <= INSERT_SHIFT_READ;
 				elsif dp_index_reg = dp_task_count_reg then
-					
-					next_state <= INSERT_WRITE_NEW ; 
+					next_state <= INSERT_WRITE_NEW;
 				else
-					next_state <= INSERT_SCAN_READ ;
-				end if ;
+					next_state <= INSERT_SCAN_READ;
+				end if;
 
 			when INSERT_SHIFT_READ =>
-				next_state <= INSERT_SHIFT_HOLD ;
-
-			when INSERT_SHIFT_HOLD =>
-				next_state <= INSERT_SHIFT_WRITE;  
+				next_state <= DATA_HOLD;
 
 			when INSERT_SHIFT_WRITE =>
-				if dp_index_reg = dp_insert_pos_reg then 
-					next_state <= INSERT_WRITE_NEW ;
+				if dp_index_reg = dp_insert_pos_reg then
+					next_state <= INSERT_WRITE_NEW;
 				else
-					next_state <= INSERT_SHIFT_READ ;
-				end if  ;
+					next_state <= INSERT_SHIFT_READ;
+				end if;
 
 			when INSERT_WRITE_NEW =>
-					
-				next_state <= WRITE_COUNT  ;
+				next_state <= WRITE_COUNT;
 
-			when WRITE_COUNT =>                     
-							
+			when WRITE_COUNT =>
 				next_state <= COMPLETE;
 
 			when COMPLETE =>
-					
 				next_state <= DONE;
 
-			when DONE =>                 
+			when DONE =>
 				if i_start = '0' then
-					next_state <= IDLE ;
+					next_state <= IDLE;
 				end if;
 
 			when others =>
-				next_state <= IDLE  ;
-		end case ;
-			
-	end process ;
+				next_state <= IDLE;
+		end case;
+	end process;
 
 	-- Decodifica uscite del controller.
 	-- state_code rappresenta il micro-comando inviato al datapath,
 	-- mentre o_done implementa il protocollo START/DONE.
-			
 	process(current_state)
-			
 	begin
 		o_done <= '0';
-		state_code <= 0 ;
+		state_code <= 0;
 
 		case current_state is
-			
 			when RESET =>
-				o_done <= '1' ;
-				state_code <= 0 ;  
+				o_done <= '1';
+				state_code <= 0;
 			when IDLE =>
-				state_code <= 1  ;
-
+				state_code <= 1;
 			when READ_COUNT =>
-				state_code <= 2 ;
-
+				state_code <= 2;
 			when HOLD_COUNT =>
 				state_code <= 3;
-
 			when INC_READ =>
-				state_code <= 4 ;
-			when INC_HOLD =>
+				state_code <= 4;
+			when DATA_HOLD =>
 				state_code <= 5;
 			when INC_WRITE =>
 				state_code <= 6;
-
 			when REMOVE_HEAD_READ =>
-				state_code <= 7 ;
-            when REMOVE_HEAD_HOLD =>
-				state_code <= 8 ;
+				state_code <= 7;
+			when REMOVE_HEAD_HOLD =>
+				state_code <= 8;
 			when REMOVE_SHIFT_READ =>
-				state_code <= 9 ;
-			when REMOVE_SHIFT_HOLD =>
-				state_code <= 10;
+				state_code <= 9;
 			when REMOVE_SHIFT_WRITE =>
 				state_code <= 11;
-
 			when INSERT_SCAN_READ =>
-				state_code <= 12 ;
+				state_code <= 12;
 			when INSERT_SCAN_HOLD =>
-			-- quando index torna alla insert_pos calcolata termino lo shift
+			-- Terminazione shift quando index torna alla insert_pos calcolata.
 				state_code <= 13;
 			when INSERT_SHIFT_READ =>
 				state_code <= 14;
-			when INSERT_SHIFT_HOLD =>
-				state_code <= 15;
 			when INSERT_SHIFT_WRITE =>
 				state_code <= 16;
-
 			-- Scrittura del nuovo task nella posizione definitiva.
 			when INSERT_WRITE_NEW =>
-				state_code <= 17 ;
-
+				state_code <= 17;
 			when WRITE_COUNT =>
-			-- Aggiorno RAM(0) con il nuovo numero task.
+			-- Aggiornamento RAM(0) con il nuovo numero task.
 				state_code <= 18;
-
-            -- Stato ponte per chiudere pulitamente l'operazione.
 			when COMPLETE =>
-				state_code <= 19 ;
-           
-
-            -- DONE resta alto finché START non torna a 0.
+				state_code <= 19;
+			-- Stato ponte per chiudere pulitamente l'operazione.
 			when DONE =>
 				o_done <= '1';
-				state_code <= 20 ;
-			
+				state_code <= 20;
+			-- DONE resta alto finché START non torna a 0.
 		end case;
 	end process;
 end Behavioral;
 
 library IEEE;
-use IEEE.STD_LOGIC_1164.ALL;  
-use IEEE.NUMERIC_STD.ALL;  
+use IEEE.STD_LOGIC_1164.ALL;
+use IEEE.NUMERIC_STD.ALL;
 
 -- Datapath: memorizza i registri di lavoro e genera i segnali verso RAM.
 -- Il suo comportamento è guidato dal codice stato proveniente dal controller.
 entity datapath is
-	
 	port (
 		i_clk               : in std_logic;
 		i_rst               : in std_logic;
@@ -431,100 +371,94 @@ entity datapath is
 		o_index_reg         : out unsigned(5 downto 0);
 		o_insert_pos_reg    : out unsigned(5 downto 0)
 	);
-	
 end datapath;
 
 architecture Behavioral of datapath is
-	
 	-- Registri latched dagli ingressi quando parte un'operazione.
-	signal op_reg   : std_logic_vector(1 downto 0) := (others => '0');
-	signal task_id_reg  : std_logic_vector(5 downto 0) := (others => '0');
-	signal task_priority_reg : std_logic_vector(1 downto 0) := (others => '0') ;
-	signal out_task_id_reg   : std_logic_vector(5 downto 0) := (others => '0');     
+	signal op_reg            : std_logic_vector(1 downto 0) := (others => '0');
+	signal task_id_reg       : std_logic_vector(5 downto 0) := (others => '0');
+	signal task_priority_reg : std_logic_vector(1 downto 0) := (others => '0');
+	signal out_task_id_reg   : std_logic_vector(5 downto 0) := (others => '0');
 
 	-- Registri operativi per scansione lista, shift e buffering dato RAM.
-	signal task_count_reg : unsigned(5 downto 0) := (others => '0');
-	signal index_reg   : unsigned(5 downto 0) := (others => '0');
-	signal insert_pos_reg  : unsigned(5 downto 0) := (others => '0');
-	signal data_reg  : std_logic_vector(7 downto 0) := (others => '0');
+	signal task_count_reg    : unsigned(5 downto 0) := (others => '0');
+	signal index_reg         : unsigned(5 downto 0) := (others => '0');
+	signal insert_pos_reg    : unsigned(5 downto 0) := (others => '0');
+	signal data_reg          : std_logic_vector(7 downto 0) := (others => '0');
 begin
-	
-	-- per mostrare all'esterno i registri interni del datapath.   
-	o_task_id <= out_task_id_reg; 
-	o_op_reg <=  op_reg;
-	o_task_id_reg <=  task_id_reg ;
-	o_task_priority_reg <= task_priority_reg ;
-	o_task_count_reg <=  task_count_reg;
-	o_index_reg <= index_reg ;
-	o_insert_pos_reg <= insert_pos_reg ;
+	-- Esposizione verso l'esterno dei registri interni del datapath.
+	o_task_id <= out_task_id_reg;
+	o_op_reg <= op_reg;
+	o_task_id_reg <= task_id_reg;
+	o_task_priority_reg <= task_priority_reg;
+	o_task_count_reg <= task_count_reg;
+	o_index_reg <= index_reg;
+	o_insert_pos_reg <= insert_pos_reg;
 
-	-- Logica combinatoria per gestione RAM
+	-- Logica combinatoria di pilotaggio RAM.
+	-- Default disabilitato: in ogni stato si attiva solo ciò che serve.
 	process(i_state_code, task_count_reg, index_reg, insert_pos_reg, data_reg, task_id_reg, task_priority_reg)
-		
 	begin
-		o_mem_en  <= '0';
-		o_mem_we  <= '0';
+		o_mem_en   <= '0';
+		o_mem_we   <= '0';
 		o_mem_addr <= (others => '0');
 		o_mem_data <= (others => '0');
 
 		case i_state_code is
-			
 			-- RESET: forza RAM(0)=0, quindi lista vuota dopo reset.
 			when 0 =>
-				o_mem_en  <= '1';
-				o_mem_we  <= '1';
+				o_mem_en   <= '1';
+				o_mem_we   <= '1';
 				o_mem_addr <= (others => '0');
 				o_mem_data <= (others => '0');
 
 			-- READ_COUNT: richiesta lettura del contatore task.
-			when 2 =>   
-				o_mem_en <= '1';
-				o_mem_addr <= ( others => '0') ;
+			when 2 =>
+				o_mem_en   <= '1';
+				o_mem_addr <= (others => '0');
 
 			-- INC_READ: legge il task in posizione index_reg.
 			when 4 =>
-				o_mem_en <= '1' ;
-				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg );
+				o_mem_en   <= '1';
+				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
 
 			-- INC_WRITE: riscrive con priorità incrementata e saturazione a 3.
 			when 6 =>
-				o_mem_en <= '1';
-				o_mem_we <= '1';
-				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg)  ;
-
-				if data_reg(1 downto 0) /= "11" then     
-					
-					o_mem_data <= data_reg(7 downto 2) & std_logic_vector(unsigned(data_reg(1 downto 0)) + 1 ) ;
+				o_mem_en   <= '1';
+				o_mem_we   <= '1';
+				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
+				if data_reg(1 downto 0) /= "11" then
+					o_mem_data <= data_reg(7 downto 2) & std_logic_vector(unsigned(data_reg(1 downto 0)) + 1);
 				else
 					o_mem_data <= data_reg;
-				end if ;
+				end if;
 
-			-- REMOVE_HEAD_READ legge il primo task (RAM(1))
-			when 7 =>  
-				o_mem_en <= '1';
-				o_mem_addr <= ( 15 downto 6 => '0') & std_logic_vector ( to_unsigned(1,6) )  ;
+			-- REMOVE_HEAD_READ: legge il primo task utile (RAM(1)).
+			when 7 =>
+				o_mem_en   <= '1';
+				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(to_unsigned(1, 6));
 
-			-- REMOVE_SHIFT_READ legge l'elemento da spostare a sinistra
+			-- REMOVE_SHIFT_READ: legge elemento da spostare a sinistra.
 			when 9 =>
-				o_mem_en <= '1';
-				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector( index_reg)  ;
+				o_mem_en   <= '1';
+				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
 
-			-- REMOVE_SHIFT_WRITE scrive in index-1 il dato letto al ciclo prima
+			-- REMOVE_SHIFT_WRITE: scrive in index-1 il dato letto al ciclo prima.
 			when 11 =>
-				o_mem_en <= '1' ;
-				o_mem_we <= '1' ;
-				o_mem_addr <= (  15 downto 6 => '0') & std_logic_vector(index_reg - to_unsigned(1, 6) ) ;
-				o_mem_data <= data_reg ;
+				o_mem_en   <= '1';
+				o_mem_we   <= '1';
+				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg - to_unsigned(1, 6));
+				o_mem_data <= data_reg;
 
-			-- INSERT_SCAN_READ scansiona i task per trovare punto inserimento
+			-- INSERT_SCAN_READ: scansiona i task per trovare punto inserimento.
 			when 12 =>
-				o_mem_en   <= '1' ;
-				o_mem_addr <= ( 15 downto 6 => '0' ) & std_logic_vector( index_reg) ;
+				o_mem_en   <= '1';
+				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
 
 			-- INSERT_SHIFT_READ: legge task da spostare a destra.
 			when 14 =>
-				o_mem_en <= '1' ;
-				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg) ;
+				o_mem_en   <= '1';
+				o_mem_addr <= (15 downto 6 => '0') & std_logic_vector(index_reg);
 
 			-- INSERT_SHIFT_WRITE: scrive il task in index+1.
 			when 16 =>
@@ -625,7 +559,7 @@ begin
 
 					end case;
 
-				-- salvo dato letto (per fase di incremento priorita)
+				-- stato hold unificato: campiona il dato letto da RAM.
 				when 5 =>  data_reg <= i_mem_data;
 
 				-- index_reg+1 durante loop
@@ -642,9 +576,6 @@ begin
 					else
 						index_reg <= to_unsigned(2, 6);
 					end if;
-
-				-- campiono il dato letto per shift in remove 
-				when 10 =>   data_reg <= i_mem_data;
 
 				-- fine shift remove: decrementa count, altrimenti continua ad avanzare
 				when 11 =>  
@@ -664,9 +595,6 @@ begin
 						index_reg <= index_reg + to_unsigned(1, 6);
 					end if;
 
-				-- Campionamento dato durante lo shift a destra per insert.
-				when 15 => data_reg <= i_mem_data;
-
 				-- torna indietro fino alla insert_pos (per poi scriverci)
 				when 16 =>
 					if index_reg /= insert_pos_reg then 
@@ -683,8 +611,3 @@ begin
 
 	end process;
 end Behavioral; 
-
-
-
-
-
